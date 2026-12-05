@@ -78,10 +78,11 @@ export function Sheet({
   }, [shown]);
 
   // Safari de iPhone: con el teclado abierto, una hoja fija con `transform` y la página desplazable detrás
-  // deja los toques desfasados (tocas un campo y responde el de abajo). Tres defensas:
+  // deja los toques desfasados (tocas un campo y responde el de abajo). Defensas:
   //  1. bloqueo real del scroll de fondo (body fijo; `overflow: hidden` no basta en iOS),
-  //  2. la hoja sigue al viewport visible (se encoge y sube con el teclado en vez de quedar debajo),
-  //  3. al terminar la animación la hoja queda sin `transform`.
+  //  2. al terminar la animación la hoja queda sin `transform`.
+  // OJO: no ajustar el tamaño de la hoja con `visualViewport`: en iOS 26 sus medidas no se restablecen
+  // al cerrar el teclado y la hoja se queda encogida a media pantalla.
   useEffect(() => {
     if (!mounted) return;
     const root = document.documentElement;
@@ -95,27 +96,12 @@ export function Sheet({
     body.style.left = "0";
     body.style.right = "0";
     body.style.width = "100%";
-
-    const vv = window.visualViewport;
-    const sync = () => {
-      const el = panel.current;
-      if (!vv || !el) return;
-      el.style.setProperty("--vv-height", `${vv.height}px`);
-      el.style.setProperty("--vv-bottom", `${Math.max(0, window.innerHeight - vv.height - vv.offsetTop)}px`);
-      const active = document.activeElement;
-      if (active instanceof HTMLElement && active !== el && el.contains(active)) active.scrollIntoView({ block: "nearest" });
-    };
-    sync();
-    vv?.addEventListener("resize", sync);
-    vv?.addEventListener("scroll", sync);
     const prevFocus = document.activeElement as HTMLElement | null;
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") onCloseRef.current();
     };
     window.addEventListener("keydown", onKey);
     return () => {
-      vv?.removeEventListener("resize", sync);
-      vv?.removeEventListener("scroll", sync);
       root.style.overflow = prevOverflow;
       Object.assign(body.style, prevBody);
       window.scrollTo({ top: scrollY, behavior: "instant" as ScrollBehavior });

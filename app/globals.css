@@ -879,8 +879,8 @@ textarea.input {
   z-index: 81;
   left: 0;
   right: 0;
-  bottom: var(--vv-bottom, 0px);
-  max-height: calc(var(--vv-height, 100dvh) - 2.5rem);
+  bottom: 0;
+  max-height: calc(100dvh - 2.5rem);
   display: flex;
   flex-direction: column;
   background: var(--surface);
