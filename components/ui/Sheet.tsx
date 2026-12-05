@@ -41,9 +41,9 @@ export function Sheet({
 }) {
   const [mounted, setMounted] = useState(open);
   const [shown, setShown] = useState(false);
-  // Ya terminó de subir: se le quita el transform (ver nota de iOS abajo).
-  const [settled, setSettled] = useState(false);
   const panel = useRef<HTMLDivElement>(null);
+  const wrap = useRef<HTMLDivElement>(null);
+  const backdrop = useRef<HTMLDivElement>(null);
   const titleId = useId();
   const onCloseRef = useRef(onClose);
   useEffect(() => {
@@ -53,7 +53,6 @@ export function Sheet({
   // Ajuste de estado durante el render (patrón recomendado por React en vez de un efecto).
   if (open && !mounted) setMounted(true);
   if (!open && shown) setShown(false);
-  if (!open && settled) setSettled(false);
 
   useEffect(() => {
     if (open) {
@@ -71,42 +70,58 @@ export function Sheet({
     return () => clearTimeout(t);
   }, [open]);
 
-  useEffect(() => {
-    if (!shown) return;
-    const t = setTimeout(() => setSettled(true), DURATION + 40);
-    return () => clearTimeout(t);
-  }, [shown]);
-
-  // Safari de iPhone: con el teclado abierto, una hoja fija con `transform` y la página desplazable detrás
-  // deja los toques desfasados (tocas un campo y responde el de abajo). Defensas:
-  //  1. bloqueo real del scroll de fondo (body fijo; `overflow: hidden` no basta en iOS),
-  //  2. al terminar la animación la hoja queda sin `transform`.
-  // OJO: no ajustar el tamaño de la hoja con `visualViewport`: en iOS 26 sus medidas no se restablecen
-  // al cerrar el teclado y la hoja se queda encogida a media pantalla.
+  // Safari de iPhone (muy marcado en iOS 26): al abrir o cerrar el teclado, los elementos `position: fixed`
+  // quedan con los toques desfasados (tocas un control y responde el de abajo). Por eso la hoja NO es fija:
+  // vive en el flujo del documento (absoluta, anclada al scroll actual) y se mueve junto con la página
+  // cuando iOS la desplaza para mostrar un campo. Tampoco se usa `visualViewport`: en iOS 26 sus medidas
+  // no se restablecen al cerrar el teclado.
   useEffect(() => {
     if (!mounted) return;
     const root = document.documentElement;
     const body = document.body;
-    const prevOverflow = root.style.overflow;
-    const prevBody = { position: body.style.position, top: body.style.top, left: body.style.left, right: body.style.right, width: body.style.width };
-    const scrollY = window.scrollY;
+    const prev = { root: root.style.overflow, body: body.style.overflow };
+    const startY = window.scrollY;
     root.style.overflow = "hidden";
-    body.style.position = "fixed";
-    body.style.top = `-${scrollY}px`;
-    body.style.left = "0";
-    body.style.right = "0";
-    body.style.width = "100%";
+    body.style.overflow = "hidden";
+
+    const typing = () => {
+      const a = document.activeElement;
+      return a instanceof HTMLElement && a.matches("input:not([type=checkbox]):not([type=radio]):not([type=file]), textarea, select");
+    };
+    // Mantiene la hoja pegada a la pantalla; mientras se escribe se deja quieta para no pelear con el teclado.
+    const anchor = (force = false) => {
+      const w = wrap.current;
+      const b = backdrop.current;
+      if (b) b.style.height = `${Math.max(root.scrollHeight, window.innerHeight)}px`;
+      if (w && (force || !typing())) w.style.top = `${window.scrollY}px`;
+    };
+    anchor(true);
+    const onScroll = () => anchor();
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const onFocusOut = () => {
+      clearTimeout(timer);
+      timer = setTimeout(() => anchor(), 250);
+    };
+    const el = panel.current;
+    window.addEventListener("scroll", onScroll, { passive: true });
+    window.addEventListener("resize", onScroll);
+    el?.addEventListener("focusout", onFocusOut);
+
     const prevFocus = document.activeElement as HTMLElement | null;
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") onCloseRef.current();
     };
     window.addEventListener("keydown", onKey);
     return () => {
-      root.style.overflow = prevOverflow;
-      Object.assign(body.style, prevBody);
-      window.scrollTo({ top: scrollY, behavior: "instant" as ScrollBehavior });
+      clearTimeout(timer);
+      window.removeEventListener("scroll", onScroll);
+      window.removeEventListener("resize", onScroll);
+      el?.removeEventListener("focusout", onFocusOut);
+      root.style.overflow = prev.root;
+      body.style.overflow = prev.body;
+      window.scrollTo({ top: startY, behavior: "instant" as ScrollBehavior });
       window.removeEventListener("keydown", onKey);
-      prevFocus?.focus?.();
+      prevFocus?.focus?.({ preventScroll: true });
     };
   }, [mounted]);
 
@@ -117,10 +132,10 @@ export function Sheet({
 
   if (!mounted || typeof document === "undefined") return null;
   const state = shown ? "open" : "closed";
-  const settledAttr = settled && shown ? "" : undefined;
   return createPortal(
     <>
-      <div className="sheet-backdrop" data-state={state} onClick={onClose} aria-hidden />
+      <div ref={backdrop} className="sheet-backdrop" data-state={state} onClick={onClose} aria-hidden />
+      <div ref={wrap} className="sheet-wrap">
       <div
         ref={panel}
         role="dialog"
@@ -129,7 +144,6 @@ export function Sheet({
         tabIndex={-1}
         className={`sheet outline-none ${className}`}
         data-state={state}
-        data-settled={settledAttr}
       >
         <div className="sheet-grip sm:hidden" aria-hidden />
         {title ? (
@@ -147,6 +161,7 @@ export function Sheet({
         ) : null}
         <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pb-5 sm:px-7">{children}</div>
         {footer ? <div className="border-t border-line px-5 py-4 sm:px-7">{footer}</div> : null}
+      </div>
       </div>
     </>,
     document.body,

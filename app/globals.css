@@ -861,26 +861,43 @@ textarea.input {
   outline: 2px solid var(--av-ring, var(--paper));
 }
 
-/* Hoja (bottom sheet) */
+/* Hoja (bottom sheet). Ni el fondo ni la hoja son `position: fixed`: ver nota de iOS en Sheet.tsx. */
 .sheet-backdrop {
-  position: fixed;
-  inset: 0;
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  min-height: 100%;
   z-index: 80;
-  background: rgb(20 14 8 / 0.42);
-  backdrop-filter: blur(2px);
+  background: rgb(20 14 8 / 0.5);
   opacity: 0;
   transition: opacity 320ms var(--ease-in-out);
+  touch-action: none;
 }
 .sheet-backdrop[data-state="open"] {
   opacity: 1;
 }
-.sheet {
-  position: fixed;
-  z-index: 81;
+/* Ventana del tamaño de la pantalla, anclada por JS al scroll actual (style.top). */
+.sheet-wrap {
+  position: absolute;
   left: 0;
   right: 0;
-  bottom: 0;
-  max-height: calc(100dvh - 2.5rem);
+  top: 0;
+  height: 100dvh;
+  z-index: 81;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  /* clip (no hidden): hidden se puede desplazar por código al enfocar un campo y la hoja se saldría de pantalla. */
+  overflow: hidden;
+  overflow: clip;
+  pointer-events: none;
+}
+.sheet {
+  position: relative;
+  pointer-events: auto;
+  width: 100%;
+  max-height: calc(100% - 2.5rem);
   display: flex;
   flex-direction: column;
   background: var(--surface);
@@ -892,30 +909,22 @@ textarea.input {
   padding-bottom: env(safe-area-inset-bottom);
 }
 .sheet[data-state="open"] {
-  transform: translateY(0);
-}
-/* Ya en su lugar: sin transform ni transición, para que iOS no desfase los toques con el teclado abierto. */
-@media (max-width: 639.98px) {
-  .sheet[data-state="open"][data-settled] {
-    transform: none;
-    transition: none;
-  }
+  transform: none;
 }
 @media (min-width: 640px) {
+  .sheet-wrap {
+    align-items: center;
+  }
   .sheet {
-    left: 50%;
-    right: auto;
-    bottom: auto;
-    top: 50%;
     width: min(560px, calc(100vw - 3rem));
-    max-height: min(86dvh, 860px);
+    max-height: min(86%, 860px);
     border-radius: 28px;
-    transform: translate(-50%, calc(-50% + 24px)) scale(0.97);
+    transform: translateY(24px) scale(0.97);
     opacity: 0;
     transition: transform 360ms var(--ease-in-out), opacity 360ms var(--ease-in-out);
   }
   .sheet[data-state="open"] {
-    transform: translate(-50%, -50%) scale(1);
+    transform: none;
     opacity: 1;
   }
 }
