@@ -1,26 +1,1043 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
+/* =============================================================================
+   CUENTAS — sistema de diseño
+   Dirección: "libreta de viaje". Papel hueso con grano, tinta cálida, tarjetas
+   como objetos físicos (esmalte/cartulina) con relieve en capas.
+   Tipos: Fraunces (display + cifras de dinero, tabulares) · Instrument Sans (UI).
+   ============================================================================= */
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+:root {
+  /* Superficies */
+  --paper: #f1ebe0; /* fondo de la app */
+  --paper-sunk: #e8e0d1; /* zonas hundidas: inputs, pistas de sliders */
+  --surface: #fbf8f2; /* hojas, paneles, menús */
+  --surface-2: #f6f1e8;
+
+  /* Tinta */
+  --ink: #1d1a16;
+  --ink-2: #45403a;
+  --muted: #7b7266;
+  --faint: #a69d90;
+  --line: rgb(29 26 22 / 0.1);
+  --line-strong: rgb(29 26 22 / 0.18);
+
+  /* Semántica de dinero */
+  --favor: #2b7656; /* te deben */
+  --favor-soft: #d9eadf;
+  --contra: #b2402a; /* debes */
+  --contra-soft: #f5ddd4;
+  --even: #7b7266;
+
+  /* Acento de marca (verde pino, mismo que la tarjeta default) */
+  --accent: #1f3a34;
+  --accent-ink: #f5efe3;
+  --focus: #d08a2c; /* anillo de foco ámbar */
+
+  /* Forma */
+  --radius-card: 24px;
+  --radius-lg: 20px;
+  --radius-md: 14px;
+  --radius-sm: 10px;
+
+  /* Movimiento */
+  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-in: cubic-bezier(0.55, 0, 1, 0.45);
+  --dur-fast: 160ms;
+  --dur: 280ms;
+  --dur-slow: 520ms;
+
+  /* Sombras de UI (no de tarjeta) en capas */
+  --shadow-sm: 0 1px 1px rgb(60 45 25 / 0.06), 0 2px 4px rgb(60 45 25 / 0.06);
+  --shadow-md: 0 1px 1px rgb(60 45 25 / 0.05), 0 4px 8px rgb(60 45 25 / 0.06), 0 12px 24px -6px rgb(60 45 25 / 0.12);
+  --shadow-lg: 0 2px 4px rgb(60 45 25 / 0.05), 0 12px 24px rgb(60 45 25 / 0.08), 0 32px 64px -12px rgb(60 45 25 / 0.22);
+
+  /* Grano del papel de fondo */
+  --paper-grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='260' height='260'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .32  0 0 0 0 .26  0 0 0 0 .18  0 0 0 .07 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+
+  color-scheme: light;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+    --paper: #15130f;
+    --paper-sunk: #0f0d0b;
+    --surface: #1f1c18;
+    --surface-2: #27231e;
+    --ink: #f2ebdf;
+    --ink-2: #d2c9ba;
+    --muted: #a19685;
+    --faint: #6f6659;
+    --line: rgb(242 235 223 / 0.1);
+    --line-strong: rgb(242 235 223 / 0.18);
+    --favor: #6cc79a;
+    --favor-soft: rgb(108 199 154 / 0.14);
+    --contra: #f08a6e;
+    --contra-soft: rgb(240 138 110 / 0.14);
+    --even: #a19685;
+    --accent: #e9e0cf;
+    --accent-ink: #1d1a16;
+    --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.4);
+    --shadow-md: 0 2px 6px rgb(0 0 0 / 0.35), 0 12px 24px -6px rgb(0 0 0 / 0.45);
+    --shadow-lg: 0 4px 12px rgb(0 0 0 / 0.4), 0 32px 64px -12px rgb(0 0 0 / 0.6);
+    --paper-grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='260' height='260'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1  0 0 0 0 .95  0 0 0 0 .85  0 0 0 .05 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+    color-scheme: dark;
   }
 }
 
+@theme inline {
+  --color-paper: var(--paper);
+  --color-paper-sunk: var(--paper-sunk);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-ink: var(--ink);
+  --color-ink-2: var(--ink-2);
+  --color-muted: var(--muted);
+  --color-faint: var(--faint);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-favor: var(--favor);
+  --color-favor-soft: var(--favor-soft);
+  --color-contra: var(--contra);
+  --color-contra-soft: var(--contra-soft);
+  --color-accent: var(--accent);
+  --color-accent-ink: var(--accent-ink);
+  --font-sans: var(--font-instrument), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-fraunces), ui-serif, Georgia, serif;
+  --radius-card: 24px;
+  --shadow-ui-sm: var(--shadow-sm);
+  --shadow-ui-md: var(--shadow-md);
+  --shadow-ui-lg: var(--shadow-lg);
+  --ease-io: var(--ease-in-out);
+  --ease-soft: var(--ease-out);
+}
+
+/* ---------- Base ---------- */
+
+html {
+  -webkit-text-size-adjust: 100%;
+  -webkit-tap-highlight-color: transparent;
+}
+
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background-color: var(--paper);
+  background-image: var(--paper-grain);
+  color: var(--ink);
+  font-family: var(--font-instrument), ui-sans-serif, system-ui, sans-serif;
+  text-rendering: optimizeLegibility;
+}
+
+::selection {
+  background: color-mix(in oklab, var(--focus) 35%, transparent);
+}
+
+:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 3px;
+}
+
+/* Título con personalidad: Fraunces con eje SOFT alto y óptico */
+.font-display,
+.display {
+  font-family: var(--font-fraunces), ui-serif, Georgia, serif;
+  font-variation-settings: "SOFT" 100, "WONK" 0;
+  letter-spacing: -0.02em;
+}
+
+/* Cifras: siempre tabulares y de altura de mayúscula */
+.tnum {
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+@layer components {
+/* ---------- Dinero ---------- */
+.money {
+  font-variant-numeric: tabular-nums lining-nums;
+  white-space: nowrap;
+  display: inline-flex;
+  align-items: baseline;
+}
+.money-sym {
+  font-size: 0.62em;
+  margin-right: 0.06em;
+  align-self: flex-start;
+  margin-top: 0.14em;
+  opacity: 0.85;
+}
+.money-cents {
+  font-size: 0.62em;
+  opacity: 0.75;
+  margin-left: 0.02em;
+}
+.money-code {
+  font-size: 0.5em;
+  margin-left: 0.35em;
+  letter-spacing: 0.06em;
+  opacity: 0.6;
+  font-family: var(--font-instrument), sans-serif;
+  font-weight: 600;
+}
+.money[data-plain] .money-sym,
+.money[data-plain] .money-cents {
+  font-size: 1em;
+  margin-top: 0;
+  align-self: auto;
+  opacity: 1;
+  margin: 0;
+}
+
+/* =============================================================================
+   TARJETA
+   Capas (de abajo a arriba): base (color/degradado) → imagen fundida →
+   velo (legibilidad) → textura → luz (brillo + viñeta) → bisel → contenido.
+   Variables que pone EventCard en el style: --c1, --c2, --tex-o, --img-o.
+   ============================================================================= */
+
+.card {
+  --c2: var(--c1);
+  --tex-o: 0.45;
+  --img-o: 0.8;
+  --card-radius: var(--radius-card);
+  --tint: color-mix(in oklab, var(--c1) 55%, #1a0f05);
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  border-radius: var(--card-radius);
+  container-type: inline-size;
+  background: linear-gradient(135deg, var(--c1) 0%, var(--c2) 100%);
+  color: var(--card-ink);
+  /* Sombra exterior en 6 capas, teñida del color de la tarjeta */
+  box-shadow:
+    0 0.5px 0.5px color-mix(in oklab, var(--tint) 18%, transparent),
+    0 1px 2px color-mix(in oklab, var(--tint) 16%, transparent),
+    0 3px 6px color-mix(in oklab, var(--tint) 14%, transparent),
+    0 8px 14px -2px color-mix(in oklab, var(--tint) 16%, transparent),
+    0 18px 32px -8px color-mix(in oklab, var(--tint) 26%, transparent),
+    0 36px 60px -20px color-mix(in oklab, var(--tint) 38%, transparent);
+  transition:
+    transform var(--dur) var(--ease-in-out),
+    box-shadow var(--dur) var(--ease-in-out);
+}
+
+.card[data-tone="light"] {
+  --card-ink: #fbf6ec;
+  --card-ink-2: rgb(251 246 236 / 0.78);
+  --card-ink-3: rgb(251 246 236 / 0.58);
+  --card-hair: rgb(251 246 236 / 0.22);
+  --card-press: 0 1px 0 rgb(0 0 0 / 0.28), 0 0 18px rgb(0 0 0 / 0.12);
+  --card-chip: rgb(255 255 255 / 0.13);
+  --card-chip-edge: rgb(255 255 255 / 0.22);
+}
+.card[data-tone="dark"] {
+  --card-ink: #1d1a16;
+  --card-ink-2: rgb(29 26 22 / 0.74);
+  --card-ink-3: rgb(29 26 22 / 0.55);
+  --card-hair: rgb(29 26 22 / 0.16);
+  --card-press: 0 1px 0 rgb(255 255 255 / 0.2);
+  --card-chip: rgb(255 255 255 / 0.38);
+  --card-chip-edge: rgb(255 255 255 / 0.6);
+}
+
+/* Interacción: la tarjeta "se levanta" del papel */
+a.card-link {
+  display: block;
+  border-radius: var(--radius-card);
+  outline-offset: 4px;
+  -webkit-tap-highlight-color: transparent;
+}
+@media (hover: hover) {
+  a.card-link:hover .card {
+    transform: translateY(-3px) rotate(-0.25deg);
+    box-shadow:
+      0 0.5px 0.5px color-mix(in oklab, var(--tint) 18%, transparent),
+      0 2px 3px color-mix(in oklab, var(--tint) 14%, transparent),
+      0 6px 10px color-mix(in oklab, var(--tint) 14%, transparent),
+      0 14px 24px -4px color-mix(in oklab, var(--tint) 18%, transparent),
+      0 28px 44px -10px color-mix(in oklab, var(--tint) 28%, transparent),
+      0 52px 80px -24px color-mix(in oklab, var(--tint) 42%, transparent);
+  }
+  a.card-link:hover .card-light {
+    transform: translateX(6%);
+  }
+}
+a.card-link:active .card {
+  transform: translateY(0) scale(0.985);
+  transition-duration: var(--dur-fast);
+}
+
+.card > .card-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  border-radius: inherit;
+}
+
+/* --- Imagen fundida --- */
+.card-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: var(--img-o);
+  pointer-events: none;
+  user-select: none;
+  z-index: 0;
+}
+/* La imagen vive a la derecha y se disuelve hacia la izquierda */
+.card[data-blend="fade-left"] .card-img {
+  left: 22%;
+  width: 78%;
+  -webkit-mask-image: linear-gradient(to left, #000 30%, rgb(0 0 0 / 0.55) 62%, transparent 100%);
+  mask-image: linear-gradient(to left, #000 30%, rgb(0 0 0 / 0.55) 62%, transparent 100%);
+}
+.card[data-blend="fade-right"] .card-img {
+  width: 78%;
+  -webkit-mask-image: linear-gradient(to right, #000 30%, rgb(0 0 0 / 0.55) 62%, transparent 100%);
+  mask-image: linear-gradient(to right, #000 30%, rgb(0 0 0 / 0.55) 62%, transparent 100%);
+}
+.card[data-blend="fade-bottom"] .card-img {
+  height: 82%;
+  -webkit-mask-image: linear-gradient(to bottom, #000 25%, rgb(0 0 0 / 0.5) 60%, transparent 100%);
+  mask-image: linear-gradient(to bottom, #000 25%, rgb(0 0 0 / 0.5) 60%, transparent 100%);
+}
+/* Teñida: toma la luz de la foto y el color de la tarjeta (duotono) */
+.card[data-blend="soft"] .card-img {
+  mix-blend-mode: luminosity;
+  opacity: var(--img-o);
+  -webkit-mask-image: radial-gradient(130% 120% at 75% 20%, #000 35%, transparent 100%);
+  mask-image: radial-gradient(130% 120% at 75% 20%, #000 35%, transparent 100%);
+}
+.card[data-blend="full"] .card-img {
+  opacity: var(--img-o);
+}
+
+/* Velo de legibilidad: color de la tarjeta detrás de donde va el texto */
+.card-veil {
+  z-index: 1;
+  opacity: 0;
+}
+.card[data-has-image] .card-veil {
+  opacity: 1;
+}
+.card[data-blend="fade-left"] .card-veil {
+  background: linear-gradient(to right, color-mix(in oklab, var(--c1) 55%, transparent) 0%, transparent 55%);
+}
+.card[data-blend="fade-right"] .card-veil,
+.card[data-blend="fade-bottom"] .card-veil {
+  background: linear-gradient(to top, color-mix(in oklab, var(--c2) 85%, transparent) 0%, color-mix(in oklab, var(--c2) 30%, transparent) 45%, transparent 75%);
+}
+.card[data-blend="full"] .card-veil {
+  background:
+    linear-gradient(to top, color-mix(in oklab, var(--c2) 92%, transparent) 0%, color-mix(in oklab, var(--c2) 45%, transparent) 40%, transparent 70%),
+    linear-gradient(to bottom, color-mix(in oklab, var(--c1) 55%, transparent) 0%, transparent 35%);
+}
+.card[data-blend="soft"] .card-veil {
+  opacity: 0;
+}
+
+/* --- Texturas reales (SVG feTurbulence + iluminación) --- */
+.card-texture {
+  z-index: 2;
+  opacity: var(--tex-o);
+  background-repeat: repeat;
+}
+.card[data-texture="none"] .card-texture {
+  display: none;
+}
+.card[data-texture="grain"] .card-texture {
+  mix-blend-mode: overlay;
+  background-size: 220px 220px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.92' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3CfeComponentTransfer%3E%3CfeFuncR type='linear' slope='2.2' intercept='-.6'/%3E%3CfeFuncG type='linear' slope='2.2' intercept='-.6'/%3E%3CfeFuncB type='linear' slope='2.2' intercept='-.6'/%3E%3CfeFuncA type='linear' slope='0' intercept='1'/%3E%3C/feComponentTransfer%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)'/%3E%3C/svg%3E");
+}
+/* Papel: fibras con relieve iluminado (feDiffuseLighting) */
+.card[data-texture="paper"] .card-texture {
+  mix-blend-mode: soft-light;
+  background-size: 320px 320px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='320' height='320'%3E%3Cfilter id='p'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.075' numOctaves='4' seed='7' stitchTiles='stitch' result='t'/%3E%3CfeDiffuseLighting in='t' lighting-color='%23fff' surfaceScale='1.4' diffuseConstant='1.1'%3E%3CfeDistantLight azimuth='225' elevation='42'/%3E%3C/feDiffuseLighting%3E%3CfeComponentTransfer%3E%3CfeFuncR type='linear' slope='1.7' intercept='-.55'/%3E%3CfeFuncG type='linear' slope='1.7' intercept='-.55'/%3E%3CfeFuncB type='linear' slope='1.7' intercept='-.55'/%3E%3C/feComponentTransfer%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23p)'/%3E%3C/svg%3E");
+}
+/* Lino: trama y urdimbre de ruido estirado */
+.card[data-texture="linen"] .card-texture {
+  mix-blend-mode: overlay;
+  background-size: 260px 260px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='260' height='260'%3E%3Cfilter id='l'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.008 .9' numOctaves='2' seed='3' stitchTiles='stitch' result='a'/%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9 .008' numOctaves='2' seed='9' stitchTiles='stitch' result='b'/%3E%3CfeBlend in='a' in2='b' mode='multiply'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3CfeComponentTransfer%3E%3CfeFuncR type='linear' slope='3' intercept='-.55'/%3E%3CfeFuncG type='linear' slope='3' intercept='-.55'/%3E%3CfeFuncB type='linear' slope='3' intercept='-.55'/%3E%3CfeFuncA type='linear' slope='0' intercept='1'/%3E%3C/feComponentTransfer%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23l)'/%3E%3C/svg%3E");
+}
+/* Malla: tejido diagonal con luz y sombra en cada hilo */
+.card[data-texture="mesh"] .card-texture {
+  mix-blend-mode: overlay;
+  background-image:
+    repeating-linear-gradient(45deg, rgb(255 255 255 / 0.55) 0 1px, transparent 1px 2px, rgb(0 0 0 / 0.4) 2px 3px, transparent 3px 7px),
+    repeating-linear-gradient(-45deg, rgb(255 255 255 / 0.35) 0 1px, transparent 1px 2px, rgb(0 0 0 / 0.35) 2px 3px, transparent 3px 7px);
+}
+
+/* --- Luz: brillo especular + viñeta; da volumen de objeto --- */
+.card-light {
+  z-index: 3;
+  inset: 0 -20% 0 -20% !important;
+  background:
+    linear-gradient(115deg, rgb(255 255 255 / 0.26) 0%, rgb(255 255 255 / 0.08) 22%, transparent 40%),
+    radial-gradient(120% 90% at 50% 120%, rgb(0 0 0 / 0.22), transparent 60%);
+  mix-blend-mode: soft-light;
+  transition: transform var(--dur-slow) var(--ease-in-out);
+}
+/* --- Bisel: borde con brillo interior arriba y sombra abajo --- */
+.card-bevel {
+  z-index: 4;
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.38),
+    inset 0 0 0 1px rgb(255 255 255 / 0.1),
+    inset 1px 0 0 rgb(255 255 255 / 0.08),
+    inset 0 -1px 0 rgb(0 0 0 / 0.22),
+    inset 0 -14px 24px -18px rgb(0 0 0 / 0.35);
+}
+
+.card-content {
+  position: relative;
+  z-index: 5;
+}
+
+/* Texto con relieve tipo "letterpress" */
+.card-press {
+  text-shadow: var(--card-press);
+}
+
+/* Sello circular del tipo de evento (hundido en la tarjeta) */
+.card-stamp {
+  display: inline-grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 999px;
+  background: var(--card-chip);
+  box-shadow:
+    inset 0 1px 2px rgb(0 0 0 / 0.22),
+    inset 0 -1px 0 var(--card-chip-edge),
+    0 1px 0 var(--card-chip-edge);
+  backdrop-filter: blur(6px);
+}
+.card-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4em;
+  border-radius: 999px;
+  padding: 0.32em 0.7em 0.32em 0.6em;
+  background: var(--card-chip);
+  box-shadow:
+    inset 0 1px 0 var(--card-chip-edge),
+    0 1px 2px rgb(0 0 0 / 0.12);
+  backdrop-filter: blur(8px) saturate(1.2);
+  -webkit-backdrop-filter: blur(8px) saturate(1.2);
+}
+.card-dot {
+  width: 0.5em;
+  height: 0.5em;
+  border-radius: 999px;
+  box-shadow: 0 0 0 2px rgb(255 255 255 / 0.18);
+}
+.card-dot[data-tone="favor"] {
+  background: #5fd39b;
+}
+.card-dot[data-tone="contra"] {
+  background: #ff8a6a;
+}
+.card-dot[data-tone="even"] {
+  background: currentColor;
+  opacity: 0.6;
+}
+.card[data-tone="dark"] .card-dot[data-tone="favor"] {
+  background: #1f7a50;
+}
+.card[data-tone="dark"] .card-dot[data-tone="contra"] {
+  background: #c23b20;
+}
+
+/* Tamaños tipográficos de la tarjeta, relativos a su propio ancho */
+.card-title {
+  font-size: clamp(23px, 8.4cqi, 40px);
+  line-height: 1.02;
+}
+.card-meta {
+  font-size: clamp(11.5px, 3.3cqi, 14px);
+}
+.card-amount {
+  font-size: clamp(20px, 6.6cqi, 30px);
+  line-height: 1;
+}
+
+/* Tarjeta cerrada/archivada en el home: más discreta */
+.card[data-muted] {
+  filter: saturate(0.55);
+}
+
+/* =============================================================================
+   TRANSICIÓN TARJETA ⇄ ENCABEZADO (View Transitions vía React <ViewTransition>)
+   El par se nombra `card-<id>` (superficie) y `card-title-<id>` (nombre).
+   ============================================================================= */
+
+::view-transition {
+  pointer-events: none;
+}
+
+::view-transition-group(.card-morph) {
+  animation-duration: 560ms;
+  animation-timing-function: var(--ease-in-out);
+  z-index: 50;
+}
+/* Los snapshots llenan el grupo y se recortan (no se deforman) */
+::view-transition-old(.card-morph),
+::view-transition-new(.card-morph) {
+  height: 100%;
+  width: 100%;
+  object-fit: cover;
+  object-position: center top;
+  mix-blend-mode: plus-lighter;
+}
+/* Cruce rápido (primera mitad del viaje) para no ver texto doble mientras crece */
+::view-transition-old(.card-morph) {
+  animation: 560ms var(--ease-in-out) both vt-xfade-out;
+}
+::view-transition-new(.card-morph) {
+  animation: 560ms var(--ease-in-out) both vt-xfade-in;
+}
+::view-transition-group(.title-morph) {
+  animation-duration: 560ms;
+  animation-timing-function: var(--ease-in-out);
+  z-index: 51;
+}
+::view-transition-old(.title-morph),
+::view-transition-new(.title-morph) {
+  height: 100%;
+  object-fit: contain;
+  object-position: left center;
+  mix-blend-mode: plus-lighter;
+}
+::view-transition-old(.title-morph) {
+  animation: 560ms var(--ease-in-out) both vt-xfade-out;
+}
+::view-transition-new(.title-morph) {
+  animation: 560ms var(--ease-in-out) both vt-xfade-in;
+}
+@keyframes vt-xfade-out {
+  0% { opacity: 1; }
+  55%, 100% { opacity: 0; }
+}
+@keyframes vt-xfade-in {
+  0% { opacity: 0; }
+  55%, 100% { opacity: 1; }
+}
+
+/* El resto de la página: se desvanece y sube/baja un poco, también ease-in-out */
+::view-transition-old(root) {
+  animation: 240ms var(--ease-in-out) both vt-fade-out;
+}
+::view-transition-new(root) {
+  animation: 360ms var(--ease-in-out) 160ms both vt-fade-in;
+}
+@keyframes vt-fade-out {
+  to {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+}
+@keyframes vt-fade-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+
+/* =============================================================================
+   PRIMITIVAS
+   ============================================================================= */
+
+/* Botón: tinta con relieve */
+.btn {
+  --btn-bg: var(--ink);
+  --btn-fg: var(--paper);
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  border-radius: 999px;
+  font-weight: 600;
+  letter-spacing: -0.005em;
+  white-space: nowrap;
+  background: var(--btn-bg);
+  color: var(--btn-fg);
+  user-select: none;
+  transition:
+    transform var(--dur-fast) var(--ease-in-out),
+    box-shadow var(--dur) var(--ease-in-out),
+    background-color var(--dur) var(--ease-in-out),
+    opacity var(--dur) var(--ease-in-out);
+}
+.btn[data-size="sm"] {
+  height: 2.25rem;
+  padding: 0 0.95rem;
+  font-size: 0.875rem;
+}
+.btn[data-size="md"] {
+  height: 2.875rem;
+  padding: 0 1.3rem;
+  font-size: 0.95rem;
+}
+.btn[data-size="lg"] {
+  height: 3.375rem;
+  padding: 0 1.6rem;
+  font-size: 1.02rem;
+}
+.btn[data-variant="primary"] {
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.16),
+    inset 0 -2px 0 rgb(0 0 0 / 0.25),
+    0 1px 2px rgb(30 20 10 / 0.2),
+    0 6px 14px -4px rgb(30 20 10 / 0.35);
+}
+.btn[data-variant="secondary"] {
+  --btn-bg: var(--surface);
+  --btn-fg: var(--ink);
+  box-shadow:
+    inset 0 0 0 1px var(--line-strong),
+    inset 0 -2px 0 var(--line),
+    0 1px 2px rgb(30 20 10 / 0.06);
+}
+.btn[data-variant="ghost"] {
+  --btn-bg: transparent;
+  --btn-fg: var(--ink);
+}
+.btn[data-variant="ghost"]:hover {
+  --btn-bg: var(--line);
+}
+.btn[data-variant="danger"] {
+  --btn-bg: var(--contra);
+  --btn-fg: #fff;
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.2),
+    inset 0 -2px 0 rgb(0 0 0 / 0.22),
+    0 6px 14px -6px color-mix(in oklab, var(--contra) 70%, transparent);
+}
+@media (hover: hover) {
+  .btn[data-variant="primary"]:hover,
+  .btn[data-variant="danger"]:hover {
+    transform: translateY(-1px);
+  }
+  .btn[data-variant="secondary"]:hover {
+    --btn-bg: var(--surface-2);
+  }
+}
+.btn:active {
+  transform: translateY(1px) scale(0.98);
+}
+.btn:disabled,
+.btn[aria-disabled="true"] {
+  opacity: 0.5;
+  pointer-events: none;
+}
+.btn[data-loading] > .btn-label {
+  opacity: 0;
+}
+.btn-spinner {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: 1.15em;
+  height: 1.15em;
+  border-radius: 999px;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  animation: spin 700ms linear infinite;
+}
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* Botón redondo de icono (p. ej. volver sobre la tarjeta) */
+.icon-btn {
+  display: inline-grid;
+  place-items: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: 999px;
+  color: var(--ink);
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--line-strong), 0 1px 2px rgb(30 20 10 / 0.08);
+  transition: transform var(--dur-fast) var(--ease-in-out), background-color var(--dur) var(--ease-in-out);
+}
+.icon-btn:active {
+  transform: scale(0.94);
+}
+.icon-btn[data-on-card] {
+  color: var(--card-ink);
+  background: var(--card-chip);
+  box-shadow: inset 0 1px 0 var(--card-chip-edge), 0 2px 6px rgb(0 0 0 / 0.15);
+  backdrop-filter: blur(10px) saturate(1.3);
+  -webkit-backdrop-filter: blur(10px) saturate(1.3);
+}
+
+/* Campos: hundidos en el papel */
+.field-label {
+  display: block;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--ink-2);
+  margin-bottom: 0.4rem;
+  letter-spacing: 0.005em;
+}
+.field-hint {
+  font-size: 0.78rem;
+  color: var(--muted);
+  margin-top: 0.35rem;
+}
+.field-error {
+  font-size: 0.78rem;
+  color: var(--contra);
+  margin-top: 0.35rem;
+  font-weight: 500;
+}
+.input {
+  width: 100%;
+  height: 3rem;
+  border-radius: var(--radius-md);
+  padding: 0 0.95rem;
+  font-size: 1rem; /* 16px evita el zoom de iOS */
+  color: var(--ink);
+  background: var(--surface);
+  box-shadow:
+    inset 0 0 0 1px var(--line-strong),
+    inset 0 2px 3px rgb(40 30 15 / 0.06);
+  transition: box-shadow var(--dur) var(--ease-in-out), background-color var(--dur) var(--ease-in-out);
+  appearance: none;
+}
+textarea.input {
+  height: auto;
+  min-height: 5.5rem;
+  padding: 0.75rem 0.95rem;
+  resize: vertical;
+  line-height: 1.45;
+}
+.input::placeholder {
+  color: var(--faint);
+}
+.input:focus {
+  outline: none;
+  box-shadow:
+    inset 0 0 0 1.5px var(--ink),
+    0 0 0 4px color-mix(in oklab, var(--focus) 28%, transparent);
+}
+.input[aria-invalid="true"] {
+  box-shadow:
+    inset 0 0 0 1.5px var(--contra),
+    0 0 0 4px color-mix(in oklab, var(--contra) 16%, transparent);
+}
+.input[type="date"] {
+  min-width: 0;
+  -webkit-appearance: none;
+}
+.input-money {
+  font-family: var(--font-fraunces), serif;
+  font-variant-numeric: tabular-nums lining-nums;
+  font-size: 1.25rem;
+  letter-spacing: -0.01em;
+}
+
+/* Control segmentado */
+.seg {
+  display: inline-flex;
+  position: relative;
+  padding: 4px;
+  gap: 2px;
+  border-radius: 999px;
+  background: var(--paper-sunk);
+  box-shadow: inset 0 1px 2px rgb(40 30 15 / 0.1), inset 0 0 0 1px var(--line);
+  max-width: 100%;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.seg::-webkit-scrollbar {
+  display: none;
+}
+.seg-item {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  flex: 1 0 auto;
+  justify-content: center;
+  height: 2.25rem;
+  padding: 0 0.9rem;
+  border-radius: 999px;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--muted);
+  transition: color var(--dur) var(--ease-in-out), background-color var(--dur) var(--ease-in-out), box-shadow var(--dur) var(--ease-in-out);
+}
+.seg-item[aria-checked="true"] {
+  color: var(--ink);
+  background: var(--surface);
+  box-shadow: 0 1px 2px rgb(40 30 15 / 0.12), 0 2px 6px -1px rgb(40 30 15 / 0.1), inset 0 1px 0 rgb(255 255 255 / 0.7);
+}
+
+/* Chip */
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  height: 2.1rem;
+  padding: 0 0.85rem;
+  border-radius: 999px;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--ink-2);
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--line-strong);
+  transition: all var(--dur) var(--ease-in-out);
+}
+.chip[aria-pressed="true"] {
+  color: var(--paper);
+  background: var(--ink);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.15), 0 2px 6px -2px rgb(30 20 10 / 0.4);
+}
+
+/* Slider */
+.range {
+  --p: 50%;
+  appearance: none;
+  width: 100%;
+  height: 28px;
+  background: transparent;
+  cursor: pointer;
+}
+.range::-webkit-slider-runnable-track {
+  height: 6px;
+  border-radius: 999px;
+  background: linear-gradient(to right, var(--ink) var(--p), var(--paper-sunk) var(--p));
+  box-shadow: inset 0 1px 2px rgb(40 30 15 / 0.15);
+}
+.range::-moz-range-track {
+  height: 6px;
+  border-radius: 999px;
+  background: linear-gradient(to right, var(--ink) var(--p), var(--paper-sunk) var(--p));
+}
+.range::-webkit-slider-thumb {
+  appearance: none;
+  width: 24px;
+  height: 24px;
+  margin-top: -9px;
+  border-radius: 999px;
+  background: var(--surface);
+  box-shadow: 0 0 0 1px var(--line-strong), 0 2px 6px rgb(30 20 10 / 0.25), inset 0 -2px 0 var(--line);
+}
+.range::-moz-range-thumb {
+  width: 24px;
+  height: 24px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--surface);
+  box-shadow: 0 0 0 1px var(--line-strong), 0 2px 6px rgb(30 20 10 / 0.25);
+}
+
+/* Avatar con iniciales */
+.avatar {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  border-radius: 999px;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  color: #fff;
+  background: var(--av, #6c8b6e);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.25), inset 0 -1px 0 rgb(0 0 0 / 0.2);
+  text-shadow: 0 1px 0 rgb(0 0 0 / 0.18);
+  user-select: none;
+}
+.avatar-stack > * + * {
+  margin-left: calc(var(--av-size) * -0.14);
+}
+.avatar-stack > * {
+  outline: 2px solid var(--av-ring, var(--paper));
+}
+
+/* Hoja (bottom sheet) */
+.sheet-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  background: rgb(20 14 8 / 0.42);
+  backdrop-filter: blur(2px);
+  opacity: 0;
+  transition: opacity 320ms var(--ease-in-out);
+}
+.sheet-backdrop[data-state="open"] {
+  opacity: 1;
+}
+.sheet {
+  position: fixed;
+  z-index: 81;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  max-height: calc(100dvh - 2.5rem);
+  display: flex;
+  flex-direction: column;
+  background: var(--surface);
+  background-image: var(--paper-grain);
+  border-radius: 28px 28px 0 0;
+  box-shadow: 0 -1px 0 rgb(255 255 255 / 0.5) inset, var(--shadow-lg);
+  transform: translateY(104%);
+  transition: transform 420ms var(--ease-in-out);
+  padding-bottom: env(safe-area-inset-bottom);
+}
+.sheet[data-state="open"] {
+  transform: translateY(0);
+}
+@media (min-width: 640px) {
+  .sheet {
+    left: 50%;
+    right: auto;
+    bottom: auto;
+    top: 50%;
+    width: min(560px, calc(100vw - 3rem));
+    max-height: min(86dvh, 860px);
+    border-radius: 28px;
+    transform: translate(-50%, calc(-50% + 24px)) scale(0.97);
+    opacity: 0;
+    transition: transform 360ms var(--ease-in-out), opacity 360ms var(--ease-in-out);
+  }
+  .sheet[data-state="open"] {
+    transform: translate(-50%, -50%) scale(1);
+    opacity: 1;
+  }
+}
+.sheet-grip {
+  width: 40px;
+  height: 5px;
+  border-radius: 999px;
+  background: var(--line-strong);
+  margin: 10px auto 0;
+}
+
+/* Toast */
+.toast {
+  pointer-events: auto;
+  display: flex;
+  align-items: flex-start;
+  gap: 0.6rem;
+  max-width: min(440px, calc(100vw - 2rem));
+  padding: 0.8rem 1rem;
+  border-radius: 16px;
+  color: var(--paper);
+  background: var(--ink);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.12), var(--shadow-lg);
+  font-size: 0.9rem;
+  font-weight: 500;
+  transform: translateY(16px) scale(0.98);
+  opacity: 0;
+  transition: transform 320ms var(--ease-in-out), opacity 320ms var(--ease-in-out);
+}
+.toast[data-state="open"] {
+  transform: none;
+  opacity: 1;
+}
+
+/* Aparición suave genérica */
+.rise {
+  animation: rise 520ms var(--ease-out) both;
+  animation-delay: calc(var(--i, 0) * 60ms);
+}
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
+
+/* Ficha de papel con relieve (gastos, paneles del evento). Se "levanta" al abrirse. */
+.tile {
+  position: relative;
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.65),
+    inset 0 0 0 1px var(--line),
+    0 1px 1px rgb(60 45 25 / 0.05),
+    0 3px 8px -2px rgb(60 45 25 / 0.08);
+  transition:
+    box-shadow var(--dur) var(--ease-in-out),
+    transform var(--dur) var(--ease-in-out);
+}
+.tile[data-open] {
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.65),
+    inset 0 0 0 1px var(--line-strong),
+    var(--shadow-md);
+}
+@media (prefers-color-scheme: dark) {
+  .tile {
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.05),
+      inset 0 0 0 1px var(--line),
+      0 1px 2px rgb(0 0 0 / 0.35);
+  }
+  .tile[data-open] {
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.06),
+      inset 0 0 0 1px var(--line-strong),
+      var(--shadow-md);
+  }
+}
+/* Pastilla de estado (saldado / faltan) */
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  height: 1.5rem;
+  padding: 0 0.6rem;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 650;
+  white-space: nowrap;
+  background: var(--paper-sunk);
+  color: var(--ink-2);
+}
+.pill[data-tone="favor"] {
+  background: var(--favor-soft);
+  color: var(--favor);
+}
+.pill[data-tone="contra"] {
+  background: var(--contra-soft);
+  color: var(--contra);
+}
+
+/* Regla punteada tipo recibo */
+.rule-dotted {
+  height: 1px;
+  background-image: linear-gradient(to right, var(--line-strong) 50%, transparent 50%);
+  background-size: 6px 1px;
+}
+
+}
+
+/* ---------- Movimiento reducido ---------- */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 1ms !important;
+    animation-delay: 0ms !important;
+    transition-duration: 1ms !important;
+    scroll-behavior: auto !important;
+  }
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation-duration: 0s !important;
+    animation-delay: 0s !important;
+  }
+  a.card-link:hover .card {
+    transform: none;
+  }
 }

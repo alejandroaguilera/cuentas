@@ -1,0 +1,112 @@
+generator client {
+  provider      = "prisma-client-js"
+  binaryTargets = ["native", "linux-musl-openssl-3.0.x"]
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           String   @id @default(cuid())
+  email        String   @unique // siempre en minúsculas
+  name         String
+  passwordHash String
+  createdAt    DateTime @default(now())
+  events       Event[]
+  memberships  Member[]
+  images       Image[]
+}
+
+model Event {
+  id          String    @id @default(cuid())
+  ownerId     String
+  owner       User      @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  name        String
+  kind        String    @default("viaje") // viaje | salida | comida | otro
+  description String?
+  startsAt    DateTime?
+  endsAt      DateTime?
+  budgetCents Int? // presupuesto opcional, en centavos
+  currency    String    @default("MXN")
+  placeName   String?
+  address     String?
+  status      String    @default("open") // open | closed
+  cardStyle   Json      @default("{}") // ver CardStyle en lib/types.ts
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  members     Member[]
+  expenses    Expense[]
+
+  @@index([ownerId])
+}
+
+// Persona dentro de un evento. El creador también es un Member (isOwner = true).
+model Member {
+  id          String         @id @default(cuid())
+  eventId     String
+  event       Event          @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  userId      String? // se llena cuando la persona acepta la invitación (o ya tenía cuenta)
+  user        User?          @relation(fields: [userId], references: [id], onDelete: SetNull)
+  name        String
+  email       String // en minúsculas
+  isOwner     Boolean        @default(false)
+  inviteToken String         @unique
+  invitedAt   DateTime? // último correo enviado con éxito
+  joinedAt    DateTime?
+  createdAt   DateTime       @default(now())
+  shares      ExpenseShare[]
+  paid        Expense[]
+
+  @@unique([eventId, email])
+  @@index([userId])
+}
+
+model Expense {
+  id          String         @id @default(cuid())
+  eventId     String
+  event       Event          @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  title       String // lugar o actividad
+  notes       String?
+  amountCents Int
+  date        DateTime       @default(now())
+  paidById    String
+  paidBy      Member         @relation(fields: [paidById], references: [id], onDelete: Restrict)
+  splitMode   String         @default("equal") // equal | percent | amount
+  createdAt   DateTime       @default(now())
+  shares      ExpenseShare[]
+  receipts    Image[]
+
+  @@index([eventId])
+}
+
+// Lo que le toca a cada persona de un gasto, y cuánto de eso ya pagó.
+model ExpenseShare {
+  id          String    @id @default(cuid())
+  expenseId   String
+  expense     Expense   @relation(fields: [expenseId], references: [id], onDelete: Cascade)
+  memberId    String
+  member      Member    @relation(fields: [memberId], references: [id], onDelete: Restrict)
+  amountCents Int
+  percentBp   Int? // solo en splitMode = percent; 10000 = 100%
+  paidCents   Int       @default(0) // la parte del pagador nace ya saldada
+  paidAt      DateTime?
+
+  @@unique([expenseId, memberId])
+}
+
+// Imágenes (tickets y fondos de tarjeta) guardadas en la base para no depender de volúmenes.
+model Image {
+  id        String   @id // 32 hex aleatorios; la URL /api/images/<id> es pública pero inadivinable
+  ownerId   String
+  owner     User     @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  kind      String // card | receipt
+  mime      String
+  data      Bytes
+  expenseId String?
+  expense   Expense? @relation(fields: [expenseId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@index([expenseId])
+}
