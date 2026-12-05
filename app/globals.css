@@ -879,8 +879,8 @@ textarea.input {
   z-index: 81;
   left: 0;
   right: 0;
-  bottom: 0;
-  max-height: calc(100dvh - 2.5rem);
+  bottom: var(--vv-bottom, 0px);
+  max-height: calc(var(--vv-height, 100dvh) - 2.5rem);
   display: flex;
   flex-direction: column;
   background: var(--surface);
@@ -893,6 +893,13 @@ textarea.input {
 }
 .sheet[data-state="open"] {
   transform: translateY(0);
+}
+/* Ya en su lugar: sin transform ni transición, para que iOS no desfase los toques con el teclado abierto. */
+@media (max-width: 639.98px) {
+  .sheet[data-state="open"][data-settled] {
+    transform: none;
+    transition: none;
+  }
 }
 @media (min-width: 640px) {
   .sheet {

@@ -4,7 +4,7 @@ import type { EventDetailDTO, ExpenseCurrency, ExpenseDTO, ExpenseInput, SplitMo
 import { computeShares, distribute, type SplitRow } from "@/lib/money";
 import { imageUrl } from "@/lib/cardStyle";
 import { uploadImage } from "@/components/CardCustomizer";
-import { Sheet } from "@/components/ui/Sheet";
+import { Sheet, canAutoFocus } from "@/components/ui/Sheet";
 import { Button } from "@/components/ui/Button";
 import { Field, TextArea, TextField } from "@/components/ui/Field";
 import { Collapse } from "@/components/ui/Collapse";
@@ -375,7 +375,7 @@ export function ExpenseSheet({
               setAmount(c);
               setConvertOffer(null);
             }}
-            autoFocus={!expense}
+            autoFocus={!expense && canAutoFocus()}
             error={amountError}
             currency={currency}
             trailing={<Segmented label="Moneda" size="sm" value={currency} onChange={chooseCurrency} options={CURRENCIES} />}

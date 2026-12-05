@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import type { CardStyle, EventDetailDTO, EventInput, EventKind } from "@/lib/types";
 import { KIND_LABELS, normalizeCardStyle } from "@/lib/cardStyle";
 import { CardCustomizer } from "@/components/CardCustomizer";
-import { Sheet } from "@/components/ui/Sheet";
+import { Sheet, canAutoFocus } from "@/components/ui/Sheet";
 import { Button } from "@/components/ui/Button";
 import { TextArea, TextField } from "@/components/ui/Field";
 import { MoneyInput } from "@/components/ui/MoneyInput";
@@ -204,7 +204,7 @@ export function EditEventSheet({
           placeholder="Calle, número, colonia, ciudad"
           value={address}
           maxLength={300}
-          autoFocus={focusAddress}
+          autoFocus={focusAddress && canAutoFocus()}
           onChange={(e) => setAddress(e.target.value)}
           hint="Con esto aparece el mapa y el botón “Cómo llegar”."
         />
