@@ -98,6 +98,8 @@ export const expenseSchema = z.object({
     .number({ error: "El monto debe ser un número." })
     .int({ error: "El monto debe ir en centavos (entero)." })
     .max(MAX_CENTS, { error: "El monto es demasiado grande." }),
+  currency: z.enum(["MXN", "USD"], { error: "Moneda inválida." }).optional(),
+  fxRate: z.number({ error: "Tipo de cambio inválido." }).min(1, { error: "Tipo de cambio inválido." }).max(200, { error: "Tipo de cambio inválido." }).optional(),
   date: dateish("Fecha").optional(),
   paidById: z.string().min(1).max(64).optional(),
   splitMode: z.enum(["equal", "percent", "amount"], { error: "Modo de reparto inválido." }),

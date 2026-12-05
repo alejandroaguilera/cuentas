@@ -42,16 +42,31 @@ export type MemberDTO = {
 
 export type ShareDTO = {
   memberId: string;
-  amountCents: number;
+  amountCents: number; // MXN
+  originalCents: number | null; // en la moneda capturada, si no es MXN
   percentBp: number | null;
   paidCents: number;
+};
+
+export type ExpenseCurrency = "MXN" | "USD";
+
+export type ExpenseLogDTO = {
+  id: string;
+  action: "created" | "edited" | "paid" | "deleted";
+  actorName: string;
+  at: string; // ISO
+  changes: string[]; // frases ya redactadas, p. ej. "Monto: $100.00 → $120.00"
 };
 
 export type ExpenseDTO = {
   id: string;
   title: string;
   notes: string | null;
-  amountCents: number;
+  amountCents: number; // siempre MXN (base)
+  currency: ExpenseCurrency; // moneda en que se capturó
+  originalAmountCents: number | null; // monto capturado si currency != MXN
+  fxRate: number | null; // MXN por 1 USD
+  history: ExpenseLogDTO[]; // más reciente primero
   date: string; // ISO
   paidById: string; // Member.id
   splitMode: SplitMode;
@@ -98,6 +113,7 @@ export type EventDetailDTO = EventSummaryDTO & {
   membersFull: MemberDTO[];
   expenses: ExpenseDTO[]; // más recientes primero
   balances: MemberBalanceDTO[];
+  deletedLog: (ExpenseLogDTO & { expenseTitle: string })[]; // gastos borrados, más reciente primero
 };
 
 export type InvitationDTO = {
@@ -130,11 +146,13 @@ export type EventInput = {
 export type ExpenseInput = {
   title: string;
   notes?: string | null;
-  amountCents: number;
+  amountCents: number; // en `currency`
+  currency?: ExpenseCurrency; // default MXN
+  fxRate?: number; // MXN por 1 USD; si falta y currency = USD, el servidor lo consulta para la fecha del gasto
   date?: string;
-  paidById?: string; // default: el Member del creador
+  paidById?: string; // default: quien registra
   splitMode: SplitMode;
-  // equal: basta memberId · percent: percentBp (suma 10000) · amount: amountCents (suma = total)
+  // equal: basta memberId · percent: percentBp (suma 10000) · amount: amountCents en `currency` (suma = total)
   shares: { memberId: string; amountCents?: number; percentBp?: number }[];
   receiptImageIds?: string[];
 };

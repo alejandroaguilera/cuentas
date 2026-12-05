@@ -1,6 +1,6 @@
 import { prisma } from "@/lib/db";
 import { ApiError, apiUser, detailResponse, handler, loadEventMember, readJson } from "@/lib/api";
-import { prepareExpense } from "@/lib/expenses";
+import { describeAmount, logExpense, prepareExpense } from "@/lib/expenses";
 import { expenseSchema } from "@/lib/schemas";
 
 type Ctx = { params: Promise<{ id: string }> };
@@ -21,6 +21,9 @@ export const POST = handler(async (req, { params }: Ctx) => {
         title: x.title,
         notes: x.notes,
         amountCents: x.amountCents,
+        currency: x.currency,
+        originalAmountCents: x.originalAmountCents,
+        fxRate: x.fxRate,
         date: x.date,
         paidById: x.paidById,
         createdById: me.memberId,
@@ -31,6 +34,7 @@ export const POST = handler(async (req, { params }: Ctx) => {
             return {
               memberId: s.memberId,
               amountCents: s.amountCents,
+              originalCents: s.originalCents,
               percentBp: s.percentBp,
               // La parte del propio pagador nace saldada.
               paidCents: isPayer ? s.amountCents : 0,
@@ -41,6 +45,12 @@ export const POST = handler(async (req, { params }: Ctx) => {
       },
       select: { id: true },
     });
+    const changes = [describeAmount(x)];
+    if (x.paidById !== me.memberId) {
+      const payer = await tx.member.findUnique({ where: { id: x.paidById }, select: { name: true } });
+      changes.push(`A nombre de ${payer?.name ?? "otra persona"}`);
+    }
+    await logExpense(tx, { eventId: id, expenseId: expense.id, expenseTitle: x.title, actorId: me.memberId, action: "created", changes });
     if (x.receiptIds.length) {
       const { count } = await tx.image.updateMany({
         where: { id: { in: x.receiptIds }, ownerId: user.id, kind: "receipt", expenseId: null },

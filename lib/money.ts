@@ -1,4 +1,4 @@
-import type { ExpenseDTO, MemberBalanceDTO, SplitMode } from "./types";
+import type { MemberBalanceDTO, SplitMode } from "./types";
 
 export function formatMoney(cents: number, currency = "MXN") {
   return new Intl.NumberFormat("es-MX", { style: "currency", currency }).format(cents / 100);
@@ -51,7 +51,7 @@ export function computeShares(totalCents: number, mode: SplitMode, rows: SplitRo
 }
 
 /** Saldos por persona. La parte del propio pagador no cuenta como deuda. */
-export function computeBalances(memberIds: string[], expenses: Pick<ExpenseDTO, "paidById" | "amountCents" | "shares">[]): MemberBalanceDTO[] {
+export function computeBalances(memberIds: string[], expenses: { paidById: string; amountCents: number; shares: { memberId: string; amountCents: number; paidCents: number }[] }[]): MemberBalanceDTO[] {
   const b = new Map<string, MemberBalanceDTO>(
     memberIds.map((id) => [id, { memberId: id, shareCents: 0, paidOutCents: 0, owesCents: 0, owedCents: 0, netCents: 0 }]),
   );

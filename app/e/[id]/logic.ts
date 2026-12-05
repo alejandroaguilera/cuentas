@@ -115,3 +115,49 @@ export function parsePercent(text: string): number | null {
 export function percentText(bp: number) {
   return (bp / 100).toFixed(2).replace(/\.?0+$/, "");
 }
+
+// ---- Historial ----
+
+const TIME_FMT = new Intl.DateTimeFormat("es-MX", { hour: "numeric", minute: "2-digit" });
+const DAY_MONTH_FMT = new Intl.DateTimeFormat("es-MX", { day: "numeric", month: "short" });
+const DAY_MONTH_YEAR_FMT = new Intl.DateTimeFormat("es-MX", { day: "numeric", month: "short", year: "numeric" });
+const FULL_FMT = new Intl.DateTimeFormat("es-MX", { dateStyle: "full", timeStyle: "short" });
+
+/** "hace 5 min", "hoy, 6:30 p.m.", "ayer, 9:05 a.m.", "4 dic, 6:30 p.m." (en la zona del usuario). Solo en cliente. */
+export function whenLabel(iso: string, now = new Date()) {
+  const d = new Date(iso);
+  const mins = Math.floor((now.getTime() - d.getTime()) / 60000);
+  if (mins < 1) return "hace un momento";
+  if (mins < 60) return `hace ${mins} min`;
+  const sameDay = (a: Date, b: Date) => a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
+  const time = TIME_FMT.format(d);
+  if (sameDay(d, now)) return `hoy, ${time}`;
+  const y = new Date(now);
+  y.setDate(y.getDate() - 1);
+  if (sameDay(d, y)) return `ayer, ${time}`;
+  const fmt = d.getFullYear() === now.getFullYear() ? DAY_MONTH_FMT : DAY_MONTH_YEAR_FMT;
+  return `${fmt.format(d).replace(".", "")}, ${time}`;
+}
+
+export const fullWhen = (iso: string) => FULL_FMT.format(new Date(iso));
+
+// ---- Tipo de cambio ----
+
+export type FxQuote = { rate: number; date: string; source: string };
+
+/** "19.8037" → 19.8037. null si no es un tipo de cambio aceptable (el API pide 1–200). */
+export function parseRate(text: string): number | null {
+  const t = text.replace(",", ".").replace(/[^\d.]/g, "");
+  if (t === "") return null;
+  const n = Number(t);
+  if (!Number.isFinite(n) || n < 1 || n > 200) return null;
+  return Math.round(n * 10000) / 10000;
+}
+
+/** Centavos de dólar → centavos de peso, igual que el servidor. */
+export const toMxn = (usdCents: number, rate: number) => Math.round(usdCents * rate);
+
+/** "US$100.00" (sin el código suelto que pone es-MX). */
+export function usd(cents: number) {
+  return `US$${new Intl.NumberFormat("es-MX", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(cents / 100)}`;
+}

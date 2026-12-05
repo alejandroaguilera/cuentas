@@ -1,6 +1,6 @@
 "use client";
 import { useState } from "react";
-import type { EventDetailDTO, ExpenseDTO, MemberDTO } from "@/lib/types";
+import type { EventDetailDTO, ExpenseDTO, ExpenseLogDTO, MemberDTO } from "@/lib/types";
 import { imageUrl } from "@/lib/cardStyle";
 import { Avatar } from "@/components/ui/Avatar";
 import { Money } from "@/components/ui/Money";
@@ -11,7 +11,7 @@ import { Lightbox } from "@/components/ui/Lightbox";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { IconCheck, IconChevronDown, IconEdit, IconPlus, IconReceipt, IconTrash, IconUndo, IconUsers } from "@/components/ui/icons";
 import { SectionHeading } from "./bits";
-import { dayLabel, isoDay, pendingOf, stub } from "./logic";
+import { dayLabel, fullWhen, isoDay, pendingOf, stub, usd, whenLabel } from "./logic";
 
 const MODE_LABEL = { equal: "partes iguales", percent: "por porcentaje", amount: "por monto" } as const;
 
@@ -101,8 +101,124 @@ export function ExpensesSection({
           ))}
         </div>
       )}
+
+      {event.deletedLog.length ? <DeletedLog entries={event.deletedLog} /> : null}
     </section>
   );
+}
+
+const VERB: Record<ExpenseLogDTO["action"], string> = {
+  created: "registró el gasto",
+  edited: "lo editó",
+  paid: "anotó un pago",
+  deleted: "lo borró",
+};
+
+/** Botón discreto que pliega/despliega una sección secundaria (historial, borrados). */
+function Disclosure({
+  open,
+  onToggle,
+  controls,
+  children,
+}: {
+  open: boolean;
+  onToggle: () => void;
+  controls: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onToggle}
+      aria-expanded={open}
+      aria-controls={controls}
+      className="-mx-1 inline-flex items-center gap-1.5 rounded-full px-1 py-1 text-[12px] font-bold uppercase tracking-[0.14em] text-muted transition-colors duration-200 hover:text-ink-2"
+    >
+      {children}
+      <IconChevronDown className={`size-3.5 transition-transform duration-[440ms] ease-[var(--ease-in-out)] ${open ? "rotate-180" : ""}`} strokeWidth={2.4} />
+    </button>
+  );
+}
+
+/** Línea de tiempo de un gasto (más reciente arriba). */
+function Timeline({ entries }: { entries: ExpenseLogDTO[] }) {
+  const now = new Date();
+  return (
+    <ol className="relative mt-2 space-y-3.5 pl-5 before:absolute before:bottom-1.5 before:left-[5px] before:top-1.5 before:w-px before:bg-line-strong">
+      {entries.map((h) => (
+        <li key={h.id} className="relative">
+          <span
+            className={`absolute -left-5 top-[5px] size-[11px] rounded-full ring-[3px] ring-surface ${
+              h.action === "created" ? "bg-ink" : h.action === "paid" ? "bg-favor" : h.action === "deleted" ? "bg-contra" : "bg-muted"
+            }`}
+            aria-hidden
+          />
+          <div className="text-[13.5px] leading-snug text-ink-2">
+            <b className="font-semibold text-ink">{h.actorName}</b> {VERB[h.action]}
+            <time dateTime={h.at} title={fullWhen(h.at)} className="tnum text-muted">
+              {" "}
+              · {whenLabel(h.at, now)}
+            </time>
+          </div>
+          {h.changes.length ? (
+            <ul className="mt-1 space-y-0.5 text-[12.5px] leading-snug text-muted [overflow-wrap:anywhere]">
+              {h.changes.map((c, i) => (
+                <li key={i} className="tnum">
+                  {c}
+                </li>
+              ))}
+            </ul>
+          ) : null}
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+function DeletedLog({ entries }: { entries: EventDetailDTO["deletedLog"] }) {
+  const [open, setOpen] = useState(false);
+  const [everOpened, setEverOpened] = useState(false);
+  if (open && !everOpened) setEverOpened(true);
+  const now = new Date();
+  return (
+    <div className="mt-6 px-1">
+      <Disclosure open={open} onToggle={() => setOpen((o) => !o)} controls="gastos-borrados">
+        Gastos borrados · <span className="tnum">{entries.length}</span>
+      </Disclosure>
+      <Collapse open={open} id="gastos-borrados">
+        {everOpened ? (
+          <ul className="mt-1 divide-y divide-line">
+            {entries.map((d) => (
+              <li key={d.id} className="py-2.5 text-[13.5px] leading-snug">
+                <div className="flex items-baseline justify-between gap-3">
+                  <span className="min-w-0 text-ink-2 [overflow-wrap:anywhere]">
+                    <b className="font-semibold text-ink">{d.actorName}</b> borró <span className="text-ink">“{d.expenseTitle}”</span>
+                  </span>
+                  {d.changes[0] ? <span className="tnum shrink-0 text-right text-[12.5px] font-semibold text-ink-2 line-through decoration-line-strong">{d.changes[0].split(" (")[0]}</span> : null}
+                </div>
+                <div className="tnum mt-0.5 text-[12.5px] text-muted">
+                  <time dateTime={d.at} title={fullWhen(d.at)}>
+                    {whenLabel(d.at, now)}
+                  </time>
+                  {d.changes[0]?.includes(" (") ? <> · {d.changes[0].slice(d.changes[0].indexOf(" (") + 2, -1)}</> : null}
+                </div>
+              </li>
+            ))}
+          </ul>
+        ) : null}
+      </Collapse>
+    </div>
+  );
+}
+
+/** "Solo Katia y Alejandro pueden editarlo y anotar sus pagos." (quien pagó, quien lo registró y el creador del evento). */
+function managersNote(x: ExpenseDTO, event: EventDetailDTO, members: Map<string, MemberDTO>) {
+  const owner = event.membersFull.find((m) => m.isOwner);
+  const ids = [...new Set([x.paidById, x.createdById, owner?.id].filter((id): id is string => !!id))];
+  const names = ids.map((id) => members.get(id)?.name.split(/\s+/)[0]).filter((n): n is string => !!n);
+  if (!names.length) return "Solo quien lo registró o lo pagó puede editarlo.";
+  const list = names.length === 1 ? names[0] : `${names.slice(0, -1).join(", ")} y ${names[names.length - 1]}`;
+  return `Solo ${list} ${names.length === 1 ? "puede" : "pueden"} editarlo y anotar sus pagos.`;
 }
 
 function firstName(m: MemberDTO | undefined, meId: string) {
@@ -134,13 +250,28 @@ function ExpenseCard({
 }) {
   const [everOpened, setEverOpened] = useState(open);
   const [viewer, setViewer] = useState<number | null>(null);
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const [historyEver, setHistoryEver] = useState(false);
   if (open && !everOpened) setEverOpened(true);
+  if (historyOpen && !historyEver) setHistoryEver(true);
 
   const payer = members.get(x.paidById);
   const pending = pendingOf(x);
   const { day, month } = stub(x.date);
   const detailId = `gasto-${x.id}`;
   const myShare = x.shares.find((s) => s.memberId === event.myMemberId);
+  const isUsd = x.currency === "USD" && x.originalAmountCents != null;
+  const edited = x.history.some((h) => h.action === "edited");
+  // Quién lo anotó: el primer "created" del historial (viene más reciente primero) o createdById.
+  const createdLog = [...x.history].reverse().find((h) => h.action === "created");
+  const recorder = x.createdById ? members.get(x.createdById) : undefined;
+  const recordedByOther = x.createdById != null && x.createdById !== x.paidById;
+  const recorderName = !recordedByOther
+    ? null
+    : x.createdById === event.myMemberId
+      ? "ti"
+      : (recorder?.name.split(/\s+/)[0] ?? createdLog?.actorName.split(/\s+/)[0] ?? "alguien más");
+  const historyId = `historial-${x.id}`;
 
   return (
     <li className={`tile overflow-hidden ${fresh ? "rise" : ""}`} data-open={open ? "" : undefined}>
@@ -175,6 +306,17 @@ function ExpenseCard({
                 </>
               ) : null}
             </span>
+            {isUsd || recorderName || edited ? (
+              <span className="tnum mt-0.5 flex flex-wrap items-center gap-x-1 text-[12px] leading-snug text-muted [&>span:not(:last-child)]:after:ml-1 [&>span:not(:last-child)]:after:content-['·']">
+                {isUsd ? (
+                  <span className="whitespace-nowrap" title={`Pagado en dólares, tipo de cambio ${x.fxRate?.toFixed(4)}`}>
+                    {usd(x.originalAmountCents!)} · TC {x.fxRate?.toFixed(4)}
+                  </span>
+                ) : null}
+                {recorderName ? <span className="whitespace-nowrap">registrado por {recorderName}</span> : null}
+                {edited ? <span className="whitespace-nowrap">editado</span> : null}
+              </span>
+            ) : null}
           </span>
           <span className="flex shrink-0 flex-col items-end gap-1">
             <span className="display tnum text-[20px] leading-none">
@@ -218,6 +360,7 @@ function ExpenseCard({
                   meId={event.myMemberId}
                   isPayer={s.memberId === x.paidById}
                   amountCents={s.amountCents}
+                  originalCents={isUsd ? s.originalCents : null}
                   percentBp={x.splitMode === "percent" ? s.percentBp : null}
                   paidCents={s.paidCents}
                   canEdit={x.canSettle}
@@ -256,6 +399,27 @@ function ExpenseCard({
               <p className="mt-4 whitespace-pre-line rounded-[14px] bg-paper-sunk/70 px-3.5 py-2.5 text-[14px] leading-relaxed text-ink-2">{x.notes}</p>
             ) : null}
 
+            {isUsd ? (
+              <p className="tnum mt-3 text-[12.5px] text-muted">
+                Se pagó en dólares: {usd(x.originalAmountCents!)} a {x.fxRate?.toFixed(4)} pesos por dólar. Los saldos y pagos van en pesos.
+              </p>
+            ) : null}
+
+            {x.history.length ? (
+              <div className="mt-4">
+                <Disclosure open={historyOpen} onToggle={() => setHistoryOpen((o) => !o)} controls={historyId}>
+                  Historial · <span className="tnum">{x.history.length}</span>
+                </Disclosure>
+                <Collapse open={historyOpen} id={historyId}>
+                  {historyEver ? (
+                    <div className="pb-1">
+                      <Timeline entries={x.history} />
+                    </div>
+                  ) : null}
+                </Collapse>
+              </div>
+            ) : null}
+
             {x.canManage ? (
               <div className="mt-4 flex items-center justify-end gap-2">
                 <Button size="sm" variant="ghost" icon={<IconTrash />} onClick={onDelete} className="!text-contra">
@@ -265,7 +429,9 @@ function ExpenseCard({
                   Editar
                 </Button>
               </div>
-            ) : null}
+            ) : (
+              <p className="mt-4 text-[12.5px] leading-snug text-muted">{managersNote(x, event, members)}</p>
+            )}
           </div>
         ) : null}
       </Collapse>
@@ -278,6 +444,7 @@ function ShareRow({
   meId,
   isPayer,
   amountCents,
+  originalCents,
   percentBp,
   paidCents,
   canEdit,
@@ -287,6 +454,7 @@ function ShareRow({
   meId: string;
   isPayer: boolean;
   amountCents: number;
+  originalCents: number | null;
   percentBp: number | null;
   paidCents: number;
   canEdit: boolean;
@@ -327,7 +495,13 @@ function ShareRow({
           <div className="display tnum text-[17px] leading-none">
             <Money cents={amountCents} showCents="auto" />
           </div>
-          {percentBp != null ? <div className="tnum mt-1 text-[11.5px] text-muted">{(percentBp / 100).toLocaleString("es-MX")}%</div> : null}
+          {originalCents != null || percentBp != null ? (
+            <div className="tnum mt-1 text-[11.5px] text-muted">
+              {originalCents != null ? usd(originalCents) : null}
+              {originalCents != null && percentBp != null ? " · " : null}
+              {percentBp != null ? `${(percentBp / 100).toLocaleString("es-MX")}%` : null}
+            </div>
+          ) : null}
         </div>
       </div>
 

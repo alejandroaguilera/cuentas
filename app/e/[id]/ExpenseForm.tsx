@@ -1,12 +1,13 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import type { EventDetailDTO, ExpenseDTO, ExpenseInput, SplitMode } from "@/lib/types";
+import type { EventDetailDTO, ExpenseCurrency, ExpenseDTO, ExpenseInput, SplitMode } from "@/lib/types";
 import { computeShares, distribute, type SplitRow } from "@/lib/money";
 import { imageUrl } from "@/lib/cardStyle";
 import { uploadImage } from "@/components/CardCustomizer";
 import { Sheet } from "@/components/ui/Sheet";
 import { Button } from "@/components/ui/Button";
-import { TextArea, TextField } from "@/components/ui/Field";
+import { Field, TextArea, TextField } from "@/components/ui/Field";
+import { Collapse } from "@/components/ui/Collapse";
 import { MoneyInput } from "@/components/ui/MoneyInput";
 import { Money } from "@/components/ui/Money";
 import { Segmented } from "@/components/ui/Segmented";
@@ -15,7 +16,7 @@ import { Notice } from "@/components/ui/Notice";
 import { useToast } from "@/components/ui/Toast";
 import { IconCamera, IconCheck, IconX } from "@/components/ui/icons";
 import { errorText, request } from "./client";
-import { isoDay, parsePercent, percentText, todayLocal } from "./logic";
+import { isoDay, parsePercent, parseRate, percentText, todayLocal, toMxn, usd, type FxQuote } from "./logic";
 
 type Receipt = { key: string; id: string | null; src: string; local: boolean; uploading: boolean };
 
@@ -25,6 +26,12 @@ const MODES: { value: SplitMode; label: string }[] = [
   { value: "amount", label: "Monto" },
 ];
 const MAX_RECEIPTS = 10;
+const CURRENCIES: { value: ExpenseCurrency; label: string; title: string }[] = [
+  { value: "MXN", label: "MXN", title: "Pesos mexicanos" },
+  { value: "USD", label: "USD", title: "Dólares" },
+];
+const QUOTE_DAY = new Intl.DateTimeFormat("es-MX", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+const quoteDay = (day: string) => QUOTE_DAY.format(new Date(`${day}T00:00:00Z`)).replace(".", "");
 
 /**
  * Hoja para crear o editar un gasto. Monta una instancia nueva por apertura (usa `key`),
@@ -46,10 +53,25 @@ export function ExpenseSheet({
   const toast = useToast();
   const members = event.membersFull;
 
-  const [amount, setAmount] = useState<number | null>(expense?.amountCents ?? null);
+  // En USD, el monto y los montos por persona se capturan en dólares (como los guarda el servidor en `original*`).
+  const wasUsd = expense?.currency === "USD";
+  const [currency, setCurrency] = useState<ExpenseCurrency>(expense?.currency ?? "MXN");
+  const [amount, setAmount] = useState<number | null>(expense ? (wasUsd ? (expense.originalAmountCents ?? expense.amountCents) : expense.amountCents) : null);
+  const [rateText, setRateText] = useState(expense?.fxRate ? expense.fxRate.toFixed(4) : "");
+  // La tasa de un gasto ya guardado cuenta como fijada a mano: cambiar la fecha no la pisa.
+  const [rateManual, setRateManual] = useState(wasUsd);
+  const manualRef = useRef(wasUsd);
+  const [quote, setQuote] = useState<(FxQuote & { asked: string }) | null>(null);
+  const [fxState, setFxState] = useState<"idle" | "loading" | "error">("idle");
+  const [fxError, setFxError] = useState<string | null>(null);
+  const fxSeq = useRef(0);
+  // Al pasar de USD a MXN se ofrece (no se impone) usar el equivalente en pesos.
+  const [convertOffer, setConvertOffer] = useState<number | null>(null);
   const [title, setTitle] = useState(expense?.title ?? "");
   const [date, setDate] = useState(expense ? isoDay(expense.date) : todayLocal());
   const [paidById, setPaidById] = useState(expense?.paidById ?? event.myMemberId);
+  const [lastOther, setLastOther] = useState<string | null>(null);
+  if (paidById !== event.myMemberId && paidById !== lastOther) setLastOther(paidById);
   const [notes, setNotes] = useState(expense?.notes ?? "");
   const [showNotes, setShowNotes] = useState(!!expense?.notes);
   const [mode, setMode] = useState<SplitMode>(expense?.splitMode ?? "equal");
@@ -58,7 +80,7 @@ export function ExpenseSheet({
     Object.fromEntries((expense?.shares ?? []).filter((s) => s.percentBp != null).map((s) => [s.memberId, percentText(s.percentBp!)])),
   );
   const [amt, setAmt] = useState<Record<string, number | null>>(() =>
-    expense?.splitMode === "amount" ? Object.fromEntries(expense.shares.map((s) => [s.memberId, s.amountCents])) : {},
+    expense?.splitMode === "amount" ? Object.fromEntries(expense.shares.map((s) => [s.memberId, wasUsd ? (s.originalCents ?? s.amountCents) : s.amountCents])) : {},
   );
   const [receipts, setReceipts] = useState<Receipt[]>(() =>
     (expense?.receiptImageIds ?? []).map((id) => ({ key: id, id, src: imageUrl(id), local: false, uploading: false })),
@@ -74,7 +96,10 @@ export function ExpenseSheet({
     return () => list.forEach((u) => URL.revokeObjectURL(u));
   }, []);
 
-  const total = amount ?? 0;
+  const total = amount ?? 0; // en `currency`
+  const isUsd = currency === "USD";
+  const rate = isUsd ? parseRate(rateText) : null;
+  const totalMxn = isUsd && rate != null && total > 0 ? toMxn(total, rate) : null;
   const chosen = members.filter((m) => included.has(m.id));
   const rows: SplitRow[] = chosen.map((m) => ({
     memberId: m.id,
@@ -83,6 +108,14 @@ export function ExpenseSheet({
   }));
   const split = computeShares(total, mode, rows);
   const shareOf = new Map(split.ok ? split.shares.map((s) => [s.memberId, s.amountCents]) : []);
+  // Equivalente en pesos por persona, repartido igual que en el servidor (sin perder centavos).
+  const mxnOf = new Map<string, number>();
+  if (split.ok && totalMxn != null) {
+    const mx = distribute(totalMxn, split.shares.map((s) => s.amountCents));
+    split.shares.forEach((s, i) => mxnOf.set(s.memberId, mx[i]));
+  }
+  const mxnFor = (id: string, usdCents: number | null) =>
+    usdCents == null || rate == null ? null : (mxnOf.get(id) ?? toMxn(usdCents, rate));
 
   // Vista previa aunque todavía no cuadre.
   const previewOf = (id: string): number | null => {
@@ -96,6 +129,9 @@ export function ExpenseSheet({
   const sumBp = rows.reduce((a, r) => a + (r.percentBp ?? 0), 0);
   const sumAmt = rows.reduce((a, r) => a + (r.amountCents ?? 0), 0);
   const uploading = receipts.some((r) => r.uploading);
+  const payerOrder = [...members.filter((m) => m.id === event.myMemberId), ...members.filter((m) => m.id !== event.myMemberId)];
+  const nameOf = (id: string | null) => members.find((m) => m.id === id)?.name ?? "otra persona";
+  const firstOf = (id: string | null) => nameOf(id).split(/\s+/)[0];
 
   /** Montos actuales por persona (para precargar al cambiar de modo). */
   function currentAmounts(): number[] {
@@ -140,6 +176,71 @@ export function ExpenseSheet({
     });
   }
 
+  function setManual(v: boolean) {
+    manualRef.current = v;
+    setRateManual(v);
+  }
+
+  /** Consulta el tipo de cambio del día. `apply`: lo pone en el campo (si no lo fijó a mano, o si lo pidió). */
+  async function loadFx(day: string, force = false) {
+    const mine = ++fxSeq.current;
+    setFxState("loading");
+    setFxError(null);
+    try {
+      const q = await request<FxQuote>(`/api/fx?date=${encodeURIComponent(day)}`, "GET", undefined, "No pudimos consultar el tipo de cambio.");
+      if (mine !== fxSeq.current) return;
+      setQuote({ ...q, asked: day });
+      setFxState("idle");
+      if (force || !manualRef.current) {
+        setRateText(q.rate.toFixed(4));
+        setManual(false);
+      }
+    } catch (e) {
+      if (mine !== fxSeq.current) return;
+      setFxState("error");
+      setFxError(errorText(e, "No pudimos consultar el tipo de cambio."));
+    }
+  }
+
+  function chooseCurrency(next: ExpenseCurrency) {
+    if (next === currency) return;
+    if (next === "USD") {
+      setConvertOffer(null);
+      if (!manualRef.current || parseRate(rateText) == null) loadFx(date);
+    } else {
+      setConvertOffer(rate != null && total > 0 ? toMxn(total, rate) : null);
+    }
+    setCurrency(next);
+  }
+
+  function applyConverted() {
+    if (convertOffer == null) return;
+    if (mode === "amount" && total > 0) {
+      const amounts = chosen.map((m) => amt[m.id] ?? 0);
+      if (amounts.some((a) => a > 0)) {
+        const mx = distribute(convertOffer, amounts);
+        setAmt((p) => ({ ...p, ...Object.fromEntries(chosen.map((m, i) => [m.id, mx[i]])) }));
+      }
+    }
+    setAmount(convertOffer);
+    setConvertOffer(null);
+  }
+
+  function restoreRate() {
+    if (quote && quote.asked === date) {
+      setRateText(quote.rate.toFixed(4));
+      setManual(false);
+    } else {
+      setManual(false);
+      loadFx(date, true);
+    }
+  }
+
+  function changeDate(next: string) {
+    setDate(next);
+    if (isUsd && !manualRef.current) loadFx(next);
+  }
+
   async function addFiles(files: FileList | null) {
     if (!files?.length) return;
     const room = MAX_RECEIPTS - receipts.length;
@@ -167,18 +268,25 @@ export function ExpenseSheet({
 
   const titleError = tried && !title.trim() ? "¿En qué se gastó? Pon el lugar o la actividad." : null;
   const amountError = tried && total <= 0 ? "Escribe el monto total." : null;
-  const canSave = !!title.trim() && total > 0 && split.ok && !uploading && !busy;
+  const rateError =
+    isUsd && rate == null && (tried || rateText.trim() !== "") && fxState === "idle"
+      ? "Escribe cuántos pesos vale 1 dólar (entre 1 y 200)."
+      : null;
+  const canSave = !!title.trim() && total > 0 && split.ok && (!isUsd || rate != null) && !uploading && !busy;
 
   async function save() {
     setTried(true);
     setError(null);
     if (!title.trim() || total <= 0) return;
     if (!split.ok) return setError(split.error);
+    if (isUsd && rate == null) return setError("Falta un tipo de cambio válido para guardar en dólares.");
     if (uploading) return;
     const body: ExpenseInput = {
       title: title.trim(),
       notes: notes.trim() || null,
       amountCents: total,
+      currency,
+      ...(isUsd && rate != null ? { fxRate: rate } : {}),
       date,
       paidById,
       splitMode: mode,
@@ -225,11 +333,11 @@ export function ExpenseSheet({
           <span className="text-favor">Suma el total. Cuadra.</span>
         ) : diff > 0 ? (
           <span className="text-contra">
-            Faltan <Money cents={diff} plain showCents="always" /> por repartir
+            Faltan {isUsd ? usd(diff) : <Money cents={diff} plain showCents="always" />} por repartir
           </span>
         ) : (
           <span className="text-contra">
-            Sobran <Money cents={-diff} plain showCents="always" />
+            Sobran {isUsd ? usd(-diff) : <Money cents={-diff} plain showCents="always" />}
           </span>
         );
     }
@@ -258,7 +366,102 @@ export function ExpenseSheet({
           save();
         }}
       >
-        <MoneyInput label="¿Cuánto fue en total?" size="lg" value={amount} onChange={setAmount} autoFocus={!expense} error={amountError} />
+        <div>
+          <MoneyInput
+            label="¿Cuánto fue en total?"
+            size="lg"
+            value={amount}
+            onChange={(c) => {
+              setAmount(c);
+              setConvertOffer(null);
+            }}
+            autoFocus={!expense}
+            error={amountError}
+            currency={currency}
+            trailing={<Segmented label="Moneda" size="sm" value={currency} onChange={chooseCurrency} options={CURRENCIES} />}
+          />
+          <Collapse open={convertOffer != null && !isUsd}>
+            <p className="pt-2 text-[13px] text-muted">
+              ¿Lo querías en pesos?{" "}
+              <button type="button" onClick={applyConverted} className="font-semibold text-ink-2 underline decoration-line-strong underline-offset-4">
+                Usar el equivalente: {convertOffer != null ? <Money cents={convertOffer} plain showCents="always" /> : null}
+              </button>
+            </p>
+          </Collapse>
+          <Collapse open={isUsd}>
+            <div className="pt-2.5">
+              <div className="rounded-[18px] bg-paper-sunk/60 px-3.5 pb-3 pt-3 ring-1 ring-line">
+                <div className="flex items-end justify-between gap-3">
+                  <Field label="Tipo de cambio" className="w-[150px] shrink-0">
+                    {({ id }) => (
+                      <div className="relative">
+                        <input
+                          id={id}
+                          inputMode="decimal"
+                          autoComplete="off"
+                          placeholder={fxState === "loading" ? "…" : "0.0000"}
+                          aria-invalid={rateError ? true : undefined}
+                          aria-describedby="fx-status"
+                          className="input input-money !h-11 !pr-14 !text-[17px]"
+                          value={rateText}
+                          onChange={(e) => {
+                            setRateText(e.target.value.replace(/[^\d.,]/g, ""));
+                            setManual(true);
+                            setError(null);
+                          }}
+                          onBlur={() => {
+                            const r = parseRate(rateText);
+                            if (r != null) setRateText(r.toFixed(4));
+                          }}
+                        />
+                        <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[11px] font-semibold tracking-wider text-muted">MXN</span>
+                      </div>
+                    )}
+                  </Field>
+                  <div className="min-w-0 pb-1.5 text-right">
+                    <div className="text-[12px] font-semibold text-muted">En pesos</div>
+                    <div className="display tnum truncate text-[21px] leading-tight" aria-live="polite">
+                      {totalMxn != null ? (
+                        <>
+                          <span className="text-muted">= </span>
+                          <Money cents={totalMxn} showCents="always" />
+                          <span className="ml-1 font-sans text-[11px] font-semibold tracking-wider text-muted">MXN</span>
+                        </>
+                      ) : (
+                        <span className="text-faint">—</span>
+                      )}
+                    </div>
+                  </div>
+                </div>
+                <div id="fx-status" className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-[12.5px] leading-snug text-muted" aria-live="polite">
+                  {fxState === "loading" ? (
+                    <span>Consultando el tipo de cambio del {quoteDay(date)}…</span>
+                  ) : rateError ? (
+                    <span className="font-semibold text-contra">{rateError}</span>
+                  ) : fxState === "error" && !rateManual ? null : rateManual ? (
+                    <span>{expense?.fxRate != null && rate === expense.fxRate ? "Tasa guardada con el gasto." : "Escrito a mano."}</span>
+                  ) : quote ? (
+                    <span>
+                      1 USD = {quote.rate.toFixed(4)} MXN · {quote.source}, {quoteDay(quote.date)}
+                    </span>
+                  ) : null}
+                  {fxState === "error" ? (
+                    <span className={rate == null ? "font-semibold text-contra" : "text-muted"}>
+                      {rate == null ? (fxError ?? "No pudimos consultar el tipo de cambio. Escríbelo a mano.") : "No se pudo consultar la tasa del día."}{" "}
+                      <button type="button" onClick={() => loadFx(date, rate == null)} className="font-semibold underline underline-offset-4">
+                        Reintentar
+                      </button>
+                    </span>
+                  ) : fxState === "idle" && rateManual && !(quote && quote.asked === date && rate === Math.round(quote.rate * 10000) / 10000) ? (
+                    <button type="button" onClick={restoreRate} className="font-semibold text-ink-2 underline decoration-line-strong underline-offset-4">
+                      {quote && quote.asked === date ? `Usar el consultado (${quote.rate.toFixed(4)})` : `Consultar el del ${quoteDay(date)}`}
+                    </button>
+                  ) : null}
+                </div>
+              </div>
+            </div>
+          </Collapse>
+        </div>
         <TextField
           label="Lugar o actividad"
           placeholder="Ej. Cena en El Fogón"
@@ -270,11 +473,11 @@ export function ExpenseSheet({
         />
 
         <div className="grid grid-cols-[minmax(0,1fr)] gap-5 sm:grid-cols-[180px_minmax(0,1fr)]">
-          <TextField label="Fecha" type="date" value={date} onChange={(e) => setDate(e.target.value || todayLocal())} />
+          <TextField label="Fecha" type="date" value={date} onChange={(e) => changeDate(e.target.value || todayLocal())} />
           <div className="min-w-0">
             <span className="field-label">¿Quién pagó?</span>
-            <div role="group" aria-label="¿Quién pagó?" className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1 pt-0.5 [scrollbar-width:none]">
-              {members.map((m) => {
+            <div role="group" aria-label="¿Quién pagó?" className="flex flex-wrap gap-2 pt-0.5">
+              {payerOrder.map((m) => {
                 const on = m.id === paidById;
                 return (
                   <button
@@ -290,12 +493,21 @@ export function ExpenseSheet({
                 );
               })}
             </div>
+            {!expense ? (
+              <Collapse open={paidById !== event.myMemberId}>
+                <p className="pt-2 text-[13px] leading-snug text-muted">
+                  Lo registras a nombre de <b className="font-semibold text-ink-2">{nameOf(lastOther)}</b>: {firstOf(lastOther)} podrá editarlo y anotar los pagos que le hagan.
+                </p>
+              </Collapse>
+            ) : null}
           </div>
         </div>
 
         <div>
           <div className="mb-2 flex items-center justify-between gap-3">
-            <span className="field-label !mb-0">¿Entre quiénes?</span>
+            <span className="field-label !mb-0">
+              ¿Entre quiénes?{isUsd ? <span className="font-medium normal-case tracking-normal text-muted"> · en dólares</span> : null}
+            </span>
             <button
               type="button"
               className="text-[13px] font-semibold text-ink-2 underline decoration-line-strong underline-offset-4"
@@ -335,14 +547,29 @@ export function ExpenseSheet({
                       </span>
                       {mode === "percent" && on && preview != null ? (
                         <span className="tnum block text-[12.5px] text-muted">
-                          le toca <Money cents={preview} plain />
+                          le toca {isUsd ? usd(preview) : <Money cents={preview} plain />}
+                          {isUsd && mxnFor(m.id, preview) != null ? <> · <Money cents={mxnFor(m.id, preview)!} plain /></> : null}
+                        </span>
+                      ) : null}
+                      {mode === "amount" && on && isUsd && preview != null && preview > 0 && mxnFor(m.id, preview) != null ? (
+                        <span className="tnum block text-[12.5px] text-muted">
+                          = <Money cents={mxnFor(m.id, preview)!} plain /> MXN
                         </span>
                       ) : null}
                     </span>
                   </button>
 
                   {on && mode === "equal" ? (
-                    <span className="display tnum shrink-0 text-[17px]">{preview != null ? <Money cents={preview} showCents="always" /> : "—"}</span>
+                    <span className="shrink-0 text-right">
+                      <span className="display tnum block text-[17px] leading-tight">
+                        {preview != null ? <Money cents={preview} currency={currency} showCents="always" /> : "—"}
+                      </span>
+                      {isUsd && preview != null && mxnFor(m.id, preview) != null ? (
+                        <span className="tnum block text-[12px] text-muted">
+                          <Money cents={mxnFor(m.id, preview)!} plain showCents="always" /> MXN
+                        </span>
+                      ) : null}
+                    </span>
                   ) : null}
                   {on && mode === "percent" ? (
                     <label className="relative w-[92px] shrink-0">
@@ -359,7 +586,8 @@ export function ExpenseSheet({
                   ) : null}
                   {on && mode === "amount" ? (
                     <MoneyInput
-                      className="w-[128px] shrink-0 [&_.input]:!h-11 [&_.input]:text-right [&_.input]:!text-[17px]"
+                      currency={currency}
+                      className={`${isUsd ? "w-[144px]" : "w-[128px]"} shrink-0 [&_.input]:!h-11 [&_.input]:text-right [&_.input]:!text-[17px]`}
                       value={amt[m.id] ?? null}
                       onChange={(c) => setAmt((p) => ({ ...p, [m.id]: c }))}
                     />

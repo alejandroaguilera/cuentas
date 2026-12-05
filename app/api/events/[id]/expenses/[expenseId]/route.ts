@@ -1,6 +1,6 @@
 import { prisma } from "@/lib/db";
 import { ApiError, apiUser, detailResponse, handler, loadEventMember, notFound, readJson } from "@/lib/api";
-import { prepareExpense } from "@/lib/expenses";
+import { describeAmount, diffExpense, logExpense, prepareExpense } from "@/lib/expenses";
 import { expenseSchema } from "@/lib/schemas";
 
 type Ctx = { params: Promise<{ id: string; expenseId: string }> };
@@ -8,15 +8,29 @@ type Ctx = { params: Promise<{ id: string; expenseId: string }> };
 async function loadExpense(eventId: string, expenseId: string) {
   const expense = await prisma.expense.findFirst({
     where: { id: expenseId, eventId },
-    select: { id: true, paidById: true, createdById: true, shares: { select: { memberId: true, paidCents: true, paidAt: true } } },
+    select: {
+      id: true,
+      title: true,
+      notes: true,
+      amountCents: true,
+      currency: true,
+      originalAmountCents: true,
+      fxRate: true,
+      date: true,
+      splitMode: true,
+      paidById: true,
+      createdById: true,
+      shares: { select: { memberId: true, amountCents: true, paidCents: true, paidAt: true } },
+      _count: { select: { receipts: true } },
+    },
   });
   if (!expense) throw notFound("No encontramos ese gasto.");
   return expense;
 }
 
-function assertCanManage(me: { isOwner: boolean; memberId: string }, expense: { createdById: string | null }) {
-  if (!me.isOwner && expense.createdById !== me.memberId)
-    throw new ApiError(403, "Solo quien registró este gasto o quien creó el evento puede cambiarlo.");
+function assertCanManage(me: { isOwner: boolean; memberId: string }, expense: { createdById: string | null; paidById: string }) {
+  if (!me.isOwner && expense.createdById !== me.memberId && expense.paidById !== me.memberId)
+    throw new ApiError(403, "Solo quien registró o pagó este gasto, o quien creó el evento, puede cambiarlo.");
 }
 
 export const PATCH = handler(async (req, { params }: Ctx) => {
@@ -39,13 +53,16 @@ export const PATCH = handler(async (req, { params }: Ctx) => {
         title: x.title,
         notes: x.notes,
         amountCents: x.amountCents,
+        currency: x.currency,
+        originalAmountCents: x.originalAmountCents,
+        fxRate: x.fxRate,
         date: x.date,
         paidById: x.paidById,
         splitMode: x.splitMode,
         shares: {
           create: x.shares.map((s) => {
             if (s.memberId === x.paidById) {
-              return { memberId: s.memberId, amountCents: s.amountCents, percentBp: s.percentBp, paidCents: s.amountCents, paidAt: now };
+              return { memberId: s.memberId, amountCents: s.amountCents, originalCents: s.originalCents, percentBp: s.percentBp, paidCents: s.amountCents, paidAt: now };
             }
             const old = prevShares.get(s.memberId);
             // Si antes era quien pagó, su "pago" era automático: no se conserva.
@@ -53,6 +70,7 @@ export const PATCH = handler(async (req, { params }: Ctx) => {
             return {
               memberId: s.memberId,
               amountCents: s.amountCents,
+              originalCents: s.originalCents,
               percentBp: s.percentBp,
               paidCents: kept,
               paidAt: kept > 0 ? (old?.paidAt ?? now) : null,
@@ -69,6 +87,10 @@ export const PATCH = handler(async (req, { params }: Ctx) => {
         data: { expenseId },
       });
     }
+    const members = await tx.member.findMany({ where: { eventId: id }, select: { id: true, name: true } });
+    const changes = diffExpense(prev, x, new Map(members.map((m) => [m.id, m.name])), prev._count.receipts, x.receiptIds.length);
+    if (changes.length)
+      await logExpense(tx, { eventId: id, expenseId, expenseTitle: x.title, actorId: me.memberId, action: "edited", changes });
   });
   return detailResponse(id, user.id);
 });
@@ -77,11 +99,13 @@ export const DELETE = handler(async (_req, { params }: Ctx) => {
   const user = await apiUser();
   const { id, expenseId } = await params;
   const me = await loadEventMember(id, user.id);
-  assertCanManage(me, await loadExpense(id, expenseId));
-  // Partes y tickets se van en cascada.
-  await prisma.$transaction([
-    prisma.expenseShare.deleteMany({ where: { expenseId } }),
-    prisma.expense.delete({ where: { id: expenseId } }),
-  ]);
+  const prev = await loadExpense(id, expenseId);
+  assertCanManage(me, prev);
+  // Partes y tickets se van en cascada; el historial se conserva (expenseId queda en null).
+  await prisma.$transaction(async (tx) => {
+    await logExpense(tx, { eventId: id, expenseId, expenseTitle: prev.title, actorId: me.memberId, action: "deleted", changes: [describeAmount(prev)] });
+    await tx.expenseShare.deleteMany({ where: { expenseId } });
+    await tx.expense.delete({ where: { id: expenseId } });
+  });
   return detailResponse(id, user.id);
 });

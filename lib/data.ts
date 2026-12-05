@@ -11,6 +11,7 @@ import {
   type EventKind,
   type EventSummaryDTO,
   type ExpenseDTO,
+  type ExpenseLogDTO,
   type InvitationDTO,
   type MemberDTO,
   type SplitMode,
@@ -132,6 +133,16 @@ export async function listEvents(userId: string): Promise<EventSummaryDTO[]> {
     .map((e) => toSummary(e, userId));
 }
 
+function toLog(l: { id: string; action: string; actorName: string; createdAt: Date; changes: unknown }): ExpenseLogDTO {
+  return {
+    id: l.id,
+    action: (["created", "edited", "paid", "deleted"].includes(l.action) ? l.action : "edited") as ExpenseLogDTO["action"],
+    actorName: l.actorName,
+    at: l.createdAt.toISOString(),
+    changes: Array.isArray(l.changes) ? l.changes.filter((c): c is string => typeof c === "string") : [],
+  };
+}
+
 /** Detalle completo del evento, o null si no existe o el usuario no tiene acceso. */
 export async function getEventDetail(eventId: string, userId: string): Promise<EventDetailDTO | null> {
   if (!eventId) return null;
@@ -140,11 +151,13 @@ export async function getEventDetail(eventId: string, userId: string): Promise<E
     include: {
       owner: { select: { name: true } },
       members: { orderBy: memberOrder },
+      logs: { where: { action: "deleted" }, orderBy: { createdAt: "desc" }, take: 50 },
       expenses: {
         orderBy: [{ date: "desc" }, { createdAt: "desc" }],
         include: {
-          shares: { select: { memberId: true, amountCents: true, percentBp: true, paidCents: true } },
+          shares: { select: { memberId: true, amountCents: true, originalCents: true, percentBp: true, paidCents: true } },
           receipts: { select: { id: true }, orderBy: { createdAt: "asc" } },
+          logs: { orderBy: { createdAt: "desc" } },
         },
       },
     },
@@ -165,10 +178,14 @@ export async function getEventDetail(eventId: string, userId: string): Promise<E
     splitMode: (["equal", "percent", "amount"].includes(x.splitMode) ? x.splitMode : "equal") as SplitMode,
     shares: [...x.shares]
       .sort((a, b) => (memberIndex.get(a.memberId) ?? 0) - (memberIndex.get(b.memberId) ?? 0))
-      .map((s) => ({ memberId: s.memberId, amountCents: s.amountCents, percentBp: s.percentBp, paidCents: s.paidCents })),
+      .map((s) => ({ memberId: s.memberId, amountCents: s.amountCents, originalCents: s.originalCents, percentBp: s.percentBp, paidCents: s.paidCents })),
     receiptImageIds: x.receipts.map((r) => r.id),
+    currency: x.currency === "USD" ? "USD" : "MXN",
+    originalAmountCents: x.originalAmountCents,
+    fxRate: x.fxRate,
+    history: x.logs.map(toLog),
     createdById: x.createdById,
-    canManage: isOwner || (myMemberId !== null && x.createdById === myMemberId),
+    canManage: isOwner || (myMemberId !== null && (x.createdById === myMemberId || x.paidById === myMemberId)),
     canSettle: isOwner || (myMemberId !== null && (x.createdById === myMemberId || x.paidById === myMemberId)),
   }));
 
@@ -193,6 +210,7 @@ export async function getEventDetail(eventId: string, userId: string): Promise<E
     ownerName: e.owner.name,
     membersFull,
     expenses,
+    deletedLog: e.logs.map((l) => ({ ...toLog(l), expenseTitle: l.expenseTitle })),
     balances: computeBalances(
       e.members.map((m) => m.id),
       expenses,

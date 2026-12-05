@@ -25,6 +25,7 @@ export function MoneyInput({
   autoFocus,
   name,
   size = "md",
+  trailing,
 }: {
   value: number | null;
   onChange: (cents: number | null) => void;
@@ -37,10 +38,15 @@ export function MoneyInput({
   autoFocus?: boolean;
   name?: string;
   size?: "md" | "lg";
+  /** Control dentro del campo, a la derecha (p. ej. selector de moneda). Sustituye la etiqueta de moneda. */
+  trailing?: ReactNode;
 }) {
   // Mientras escribe se muestra su texto tal cual; fuera de foco, el valor formateado.
   const [text, setText] = useState("");
   const [focused, setFocused] = useState(false);
+  // USD lleva "US$" como prefijo; otras monedas, su código a la derecha.
+  const usd = currency === "USD";
+  const codeSuffix = currency !== "MXN" && !usd;
 
   return (
     <Field label={label} hint={hint} error={error} className={className}>
@@ -50,7 +56,7 @@ export function MoneyInput({
             className={`pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 font-display text-muted ${size === "lg" ? "text-2xl" : "text-lg"}`}
             aria-hidden
           >
-            $
+            {currency === "USD" ? "US$" : "$"}
           </span>
           <input
             id={id}
@@ -61,7 +67,7 @@ export function MoneyInput({
             autoComplete="off"
             autoFocus={autoFocus}
             placeholder={placeholder}
-            className={`input input-money ${size === "lg" ? "!h-16 !text-[2rem] !pl-10" : "!pl-9"} ${currency !== "MXN" ? "!pr-16" : ""}`}
+            className={`input input-money ${size === "lg" ? `!h-16 !text-[2rem] ${usd ? "!pl-[4.25rem]" : "!pl-10"}` : usd ? "!pl-[3.25rem]" : "!pl-9"} ${trailing ? "!pr-[132px]" : codeSuffix ? "!pr-16" : ""}`}
             value={focused ? text : toText(value)}
             onFocus={() => {
               setText(toText(value));
@@ -76,7 +82,9 @@ export function MoneyInput({
               if (c != null && c >= 0) onChange(c);
             }}
           />
-          {currency !== "MXN" ? (
+          {trailing ? (
+            <div className="absolute right-2 top-1/2 -translate-y-1/2">{trailing}</div>
+          ) : codeSuffix ? (
             <span className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 text-xs font-semibold tracking-wider text-muted">{currency}</span>
           ) : null}
         </div>

@@ -38,6 +38,7 @@ model Event {
   updatedAt   DateTime  @updatedAt
   members     Member[]
   expenses    Expense[]
+  logs        ExpenseLog[]
 
   @@index([ownerId])
 }
@@ -59,6 +60,7 @@ model Member {
   shares      ExpenseShare[]
   paid        Expense[]      @relation("ExpensePaidBy")
   created     Expense[]      @relation("ExpenseCreatedBy")
+  logs        ExpenseLog[]
 
   @@unique([eventId, email])
   @@index([userId])
@@ -70,7 +72,10 @@ model Expense {
   event       Event          @relation(fields: [eventId], references: [id], onDelete: Cascade)
   title       String // lugar o actividad
   notes       String?
-  amountCents Int
+  amountCents Int // siempre en MXN (moneda base)
+  currency    String         @default("MXN") // MXN | USD: moneda en que se capturó
+  originalAmountCents Int? // monto en la moneda capturada (solo si no es MXN)
+  fxRate      Float? // MXN por 1 USD usado al convertir
   date        DateTime       @default(now())
   paidById    String
   paidBy      Member         @relation("ExpensePaidBy", fields: [paidById], references: [id], onDelete: Restrict)
@@ -80,6 +85,7 @@ model Expense {
   createdAt   DateTime       @default(now())
   shares      ExpenseShare[]
   receipts    Image[]
+  logs        ExpenseLog[]
 
   @@index([eventId])
 }
@@ -91,7 +97,8 @@ model ExpenseShare {
   expense     Expense   @relation(fields: [expenseId], references: [id], onDelete: Cascade)
   memberId    String
   member      Member    @relation(fields: [memberId], references: [id], onDelete: Restrict)
-  amountCents Int
+  amountCents Int // en MXN
+  originalCents Int? // en la moneda capturada (solo si no es MXN)
   percentBp   Int? // solo en splitMode = percent; 10000 = 100%
   paidCents   Int       @default(0) // la parte del pagador nace ya saldada
   paidAt      DateTime?
@@ -111,5 +118,24 @@ model Image {
   expense   Expense? @relation(fields: [expenseId], references: [id], onDelete: Cascade)
   createdAt DateTime @default(now())
 
+  @@index([expenseId])
+}
+
+// Historial de un gasto, visible para todo el evento. Sobrevive al borrado del gasto.
+model ExpenseLog {
+  id           String   @id @default(cuid())
+  eventId      String
+  event        Event    @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  expenseId    String?
+  expense      Expense? @relation(fields: [expenseId], references: [id], onDelete: SetNull)
+  expenseTitle String
+  actorId      String?
+  actor        Member?  @relation(fields: [actorId], references: [id], onDelete: SetNull)
+  actorName    String
+  action       String // created | edited | paid | deleted
+  changes      Json     @default("[]") // string[] ya redactado en español
+  createdAt    DateTime @default(now())
+
+  @@index([eventId])
   @@index([expenseId])
 }
