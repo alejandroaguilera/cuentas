@@ -17,7 +17,6 @@ const MODE_LABEL = { equal: "partes iguales", percent: "por porcentaje", amount:
 
 export function ExpensesSection({
   event,
-  canEdit,
   canAdd,
   highlightId,
   onAdd,
@@ -26,8 +25,7 @@ export function ExpensesSection({
   onPaid,
 }: {
   event: EventDetailDTO;
-  canEdit: boolean;
-  /** Puede registrar gastos nuevos (creador y evento abierto). */
+  /** Puede registrar gastos nuevos (evento abierto). */
   canAdd: boolean;
   highlightId: string | null;
   onAdd: () => void;
@@ -74,9 +72,9 @@ export function ExpensesSection({
             ) : null
           }
         >
-          {canEdit
+          {canAdd
             ? "Anota lo que pagaste y con quién se reparte. Cuentas lleva quién le debe a quién."
-            : `Cuando ${event.ownerName.split(/\s+/)[0]} registre gastos, aquí verás lo que te toca.`}
+            : "Este evento está cerrado y no tiene gastos."}
         </EmptyState>
       ) : (
         <div className="space-y-5">
@@ -92,7 +90,6 @@ export function ExpensesSection({
                     members={members}
                     open={openId === x.id}
                     fresh={highlightId === x.id}
-                    canEdit={canEdit}
                     onToggle={() => setOpenId((o) => (o === x.id ? null : x.id))}
                     onEdit={() => onEdit(x)}
                     onDelete={() => onDelete(x)}
@@ -120,7 +117,6 @@ function ExpenseCard({
   members,
   open,
   fresh,
-  canEdit,
   onToggle,
   onEdit,
   onDelete,
@@ -131,7 +127,6 @@ function ExpenseCard({
   members: Map<string, MemberDTO>;
   open: boolean;
   fresh: boolean;
-  canEdit: boolean;
   onToggle: () => void;
   onEdit: () => void;
   onDelete: () => void;
@@ -225,7 +220,7 @@ function ExpenseCard({
                   amountCents={s.amountCents}
                   percentBp={x.splitMode === "percent" ? s.percentBp : null}
                   paidCents={s.paidCents}
-                  canEdit={canEdit}
+                  canEdit={x.canSettle}
                   onPaid={(c) => onPaid(s.memberId, c)}
                 />
               ))}
@@ -261,7 +256,7 @@ function ExpenseCard({
               <p className="mt-4 whitespace-pre-line rounded-[14px] bg-paper-sunk/70 px-3.5 py-2.5 text-[14px] leading-relaxed text-ink-2">{x.notes}</p>
             ) : null}
 
-            {canEdit ? (
+            {x.canManage ? (
               <div className="mt-4 flex items-center justify-end gap-2">
                 <Button size="sm" variant="ghost" icon={<IconTrash />} onClick={onDelete} className="!text-contra">
                   Borrar

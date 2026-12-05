@@ -154,6 +154,7 @@ export async function getEventDetail(eventId: string, userId: string): Promise<E
   const isOwner = e.ownerId === userId;
   const memberIndex = new Map(e.members.map((m, i) => [m.id, i]));
 
+  const myMemberId = (isOwner ? e.members.find((m) => m.isOwner) : undefined)?.id ?? e.members.find((m) => m.userId === userId)?.id ?? null;
   const expenses: ExpenseDTO[] = e.expenses.map((x) => ({
     id: x.id,
     title: x.title,
@@ -166,6 +167,9 @@ export async function getEventDetail(eventId: string, userId: string): Promise<E
       .sort((a, b) => (memberIndex.get(a.memberId) ?? 0) - (memberIndex.get(b.memberId) ?? 0))
       .map((s) => ({ memberId: s.memberId, amountCents: s.amountCents, percentBp: s.percentBp, paidCents: s.paidCents })),
     receiptImageIds: x.receipts.map((r) => r.id),
+    createdById: x.createdById,
+    canManage: isOwner || (myMemberId !== null && x.createdById === myMemberId),
+    canSettle: isOwner || (myMemberId !== null && (x.createdById === myMemberId || x.paidById === myMemberId)),
   }));
 
   const membersFull: MemberDTO[] = e.members.map((m) => {

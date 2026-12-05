@@ -80,6 +80,22 @@ export async function loadOwnedEvent(eventId: string, userId: string) {
   return event;
 }
 
+/**
+ * Acceso para gastos: cualquier persona del evento puede registrar; devuelve su Member.
+ * `isOwner` distingue al creador, que además puede editar los gastos de todos.
+ */
+export async function loadEventMember(eventId: string, userId: string) {
+  const event = await prisma.event.findFirst({
+    where: { id: eventId, OR: [{ ownerId: userId }, { members: { some: { userId } } }] },
+    select: { id: true, ownerId: true, status: true, members: { where: { OR: [{ userId }, { isOwner: true }] }, select: { id: true, userId: true, isOwner: true } } },
+  });
+  if (!event) throw notFound("No encontramos ese evento.");
+  const isOwner = event.ownerId === userId;
+  const member = (isOwner ? event.members.find((m) => m.isOwner) : undefined) ?? event.members.find((m) => m.userId === userId);
+  if (!member) throw notFound("No encontramos ese evento.");
+  return { isOwner, memberId: member.id, status: event.status };
+}
+
 export async function detailResponse(eventId: string, userId: string, status = 200) {
   const detail: EventDetailDTO | null = await getEventDetail(eventId, userId);
   if (!detail) throw notFound("No encontramos ese evento.");

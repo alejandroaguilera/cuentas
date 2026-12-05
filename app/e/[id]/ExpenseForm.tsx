@@ -45,12 +45,11 @@ export function ExpenseSheet({
 }) {
   const toast = useToast();
   const members = event.membersFull;
-  const ownerId = members.find((m) => m.isOwner)?.id ?? event.myMemberId;
 
   const [amount, setAmount] = useState<number | null>(expense?.amountCents ?? null);
   const [title, setTitle] = useState(expense?.title ?? "");
   const [date, setDate] = useState(expense ? isoDay(expense.date) : todayLocal());
-  const [paidById, setPaidById] = useState(expense?.paidById ?? ownerId);
+  const [paidById, setPaidById] = useState(expense?.paidById ?? event.myMemberId);
   const [notes, setNotes] = useState(expense?.notes ?? "");
   const [showNotes, setShowNotes] = useState(!!expense?.notes);
   const [mode, setMode] = useState<SplitMode>(expense?.splitMode ?? "equal");

@@ -8,7 +8,7 @@ import { Sheet } from "@/components/ui/Sheet";
 import { Notice } from "@/components/ui/Notice";
 import { Money } from "@/components/ui/Money";
 import { useToast } from "@/components/ui/Toast";
-import { IconEdit, IconLock, IconPlus } from "@/components/ui/icons";
+import { IconEdit, IconPlus } from "@/components/ui/icons";
 import { BalancesSection, Summary } from "./Balances";
 import { ExpensesSection } from "./Expenses";
 import { ExpenseSheet } from "./ExpenseForm";
@@ -33,7 +33,8 @@ export function EventScreen({ initial }: { initial: EventDetailDTO }) {
     setEvent(initial);
   }
   const canEdit = event.isOwner;
-  const canAdd = canEdit && event.status === "open";
+  // Cualquier persona del evento registra gastos; editar el evento sigue siendo del creador.
+  const canAdd = event.status === "open";
 
   const [tab, setTab] = useState<Tab>("gastos");
   const tabsRef = useRef<HTMLDivElement>(null);
@@ -117,11 +118,7 @@ export function EventScreen({ initial }: { initial: EventDetailDTO }) {
             <button type="button" className="icon-btn" data-on-card aria-label="Editar evento" title="Editar evento" onClick={() => openEdit()}>
               <IconEdit className="size-[18px]" />
             </button>
-          ) : (
-            <span className="card-pill text-[12.5px] font-semibold">
-              <IconLock className="size-3.5" /> Solo lectura
-            </span>
-          )
+          ) : null
         }
       />
 
@@ -149,7 +146,6 @@ export function EventScreen({ initial }: { initial: EventDetailDTO }) {
           <div className={`mt-3 lg:col-start-1 lg:row-start-2 lg:mt-9 ${panel("gastos")}`}>
             <ExpensesSection
               event={event}
-              canEdit={canEdit}
               canAdd={canAdd}
               highlightId={highlight}
               onAdd={openNewExpense}
@@ -182,7 +178,7 @@ export function EventScreen({ initial }: { initial: EventDetailDTO }) {
         </div>
       ) : null}
 
-      {canEdit ? (
+      {(
         <>
           <ExpenseSheet
             key={`x${expenseSheet.key}`}
@@ -201,14 +197,16 @@ export function EventScreen({ initial }: { initial: EventDetailDTO }) {
               toast(created ? "Gasto registrado." : "Gasto actualizado.", { tone: "success" });
             }}
           />
-          <EditEventSheet
-            key={`e${editSheet.key}`}
-            open={editSheet.open}
-            focusAddress={editSheet.focusAddress}
-            event={event}
-            onClose={() => setEditSheet((s) => ({ ...s, open: false }))}
-            onSaved={applyServer}
-          />
+          {canEdit ? (
+            <EditEventSheet
+              key={`e${editSheet.key}`}
+              open={editSheet.open}
+              focusAddress={editSheet.focusAddress}
+              event={event}
+              onClose={() => setEditSheet((s) => ({ ...s, open: false }))}
+              onSaved={applyServer}
+            />
+          ) : null}
           <Sheet
             open={!!deleting}
             onClose={() => setDeleting(null)}
@@ -237,7 +235,7 @@ export function EventScreen({ initial }: { initial: EventDetailDTO }) {
             ) : null}
           </Sheet>
         </>
-      ) : null}
+      )}
     </>
   );
 }

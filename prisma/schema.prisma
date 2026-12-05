@@ -57,7 +57,8 @@ model Member {
   joinedAt    DateTime?
   createdAt   DateTime       @default(now())
   shares      ExpenseShare[]
-  paid        Expense[]
+  paid        Expense[]      @relation("ExpensePaidBy")
+  created     Expense[]      @relation("ExpenseCreatedBy")
 
   @@unique([eventId, email])
   @@index([userId])
@@ -72,7 +73,9 @@ model Expense {
   amountCents Int
   date        DateTime       @default(now())
   paidById    String
-  paidBy      Member         @relation(fields: [paidById], references: [id], onDelete: Restrict)
+  paidBy      Member         @relation("ExpensePaidBy", fields: [paidById], references: [id], onDelete: Restrict)
+  createdById String? // quién lo registró; puede editarlo y borrarlo (además del creador del evento)
+  createdBy   Member?        @relation("ExpenseCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
   splitMode   String         @default("equal") // equal | percent | amount
   createdAt   DateTime       @default(now())
   shares      ExpenseShare[]

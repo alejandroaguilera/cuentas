@@ -57,6 +57,9 @@ export type ExpenseDTO = {
   splitMode: SplitMode;
   shares: ShareDTO[];
   receiptImageIds: string[];
+  createdById: string | null; // Member que lo registró
+  canManage: boolean; // el usuario actual puede editarlo/borrarlo (creador del evento o quien lo registró)
+  canSettle: boolean; // puede registrar pagos (los anteriores, o quien pagó la cuenta)
 };
 
 // Saldo de una persona dentro de un evento.

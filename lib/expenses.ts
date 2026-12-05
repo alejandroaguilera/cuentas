@@ -27,12 +27,13 @@ export async function prepareExpense(
   userId: string,
   body: ExpenseBody,
   expenseId: string | null,
+  defaultPayerId?: string,
 ): Promise<PreparedExpense> {
   const members = await prisma.member.findMany({ where: { eventId }, select: { id: true, isOwner: true } });
   const ids = new Set(members.map((m) => m.id));
   const owner = members.find((m) => m.isOwner);
 
-  const paidById = body.paidById ?? owner?.id;
+  const paidById = body.paidById ?? defaultPayerId ?? owner?.id;
   if (!paidById || !ids.has(paidById)) throw new ApiError(400, "Quien pagó no está en el evento.");
   if (body.shares.some((s) => !ids.has(s.memberId))) throw new ApiError(400, "Hay personas en el reparto que no están en el evento.");
 
@@ -47,7 +48,7 @@ export async function prepareExpense(
     });
     const okIds = new Set(
       imgs
-        .filter((i) => i.ownerId === userId && i.kind === "receipt" && (i.expenseId === null || i.expenseId === expenseId))
+        .filter((i) => i.kind === "receipt" && ((i.expenseId === null && i.ownerId === userId) || (expenseId !== null && i.expenseId === expenseId)))
         .map((i) => i.id),
     );
     if (receiptIds.some((id) => !okIds.has(id))) throw new ApiError(400, "Alguna foto del ticket no es válida. Vuelve a subirla.");
